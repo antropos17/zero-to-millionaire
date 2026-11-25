@@ -51,14 +51,17 @@ const file = 'file://' + path.resolve(process.argv[2]);
           if (!n.id && !n.className && n.parentElement) label = (n.parentElement.id ? '#' + n.parentElement.id : '.' + String(n.parentElement.className).split(' ')[0]) + ' › ' + label + ' «' + (n.textContent || '').slice(0, 14) + '»';
           const li = n.closest && n.closest('li[data-kind]');
           if (li) label = 'покупка ' + li.dataset.kind + ' › ' + label;
-          shifts.push({ label, dx: Math.round(s.currentRect.x - s.previousRect.x), dy: Math.round(s.currentRect.y - s.previousRect.y), dh: Math.round(s.currentRect.height - s.previousRect.height), month: window.z2m.state().month });
+          /* вертикаль — по центру: тень подсветки барабана входит в рамку API и при включении раздувает её на 24px вверх и вниз, а центр стоит;
+             у края окна тень обрезается и центр съезжает, поэтому рамка, раздутая или сжатая в обе стороны сразу, сдвигом не считается */
+          const dt = s.currentRect.top - s.previousRect.top, db = s.currentRect.bottom - s.previousRect.bottom;
+          shifts.push({ label, dx: Math.round(s.currentRect.x - s.previousRect.x), dy: dt * db < 0 ? 0 : Math.round((dt + db) / 2), dh: Math.round(s.currentRect.height - s.previousRect.height), month: window.z2m.state().month });
         }
       }).observe({ type: 'layout-shift' });
       const SEL = { 'cut:bill': 'bill', 'add:study': 'study', 'up:mult': 'up-mult', 'up:star': 'up-star', 'up:insure': 'up-insure', 'up:coach': 'up-coach', 'add:wild': 'wild' };
       const q = (k) => document.querySelector(`li[data-kind="${SEL[k] || k}"] .btn-buy`);
       const rows = () => Array.from(document.querySelectorAll(tab === 'deck' ? '#deck li' : '#shop li')).map((li) => Math.round(li.getBoundingClientRect().height));
       const seen = new Set();
-      let frames = 0, modalTries = 0;
+      let frames = 0, modalTries = 0, spinFrom = null;
       const MODAL_TRIES = 300;
       const step = () => {
         const S = window.z2m.state();
@@ -72,6 +75,15 @@ const file = 'file://' + path.resolve(process.argv[2]);
         }
         modalTries = 0;
         if (S.status !== 'playing' || frames++ > 700) { setTimeout(() => done({ shifts, rowSets: Array.from(seen), months: S.month, status: S.status }), 300); return; }
+        /* развилку после настоящего спина игрок проходит отказом; окно первые 350 мс нажатий не принимает */
+        if (S.fork) { if (document.getElementById('forkB').offsetParent) document.getElementById('forkB').click(); requestAnimationFrame(step); return; }
+        /* изредка настоящий спин кнопкой, как у игрока: z2m.skip строку итога #msg не пишет, а спин пишет её с суммой за месяц;
+           повторное нажатие сразу останавливает барабаны, ждём, пока месяц сменится */
+        if (spinFrom != null || (frames % 45 === 0 && !S.traitOptions)) {
+          if (spinFrom == null) spinFrom = S.month;
+          if (S.month === spinFrom) { document.getElementById('spinBtn').click(); requestAnimationFrame(step); return; }
+          spinFrom = null;
+        }
         if (comfort) {
           /* автопокупки за месяц; иногда выключаются и включаются в одно касание */
           window.z2m.autoStep();
@@ -85,8 +97,8 @@ const file = 'file://' + path.resolve(process.argv[2]);
         if (S.focus !== f) document.querySelector(`.focus button[data-focus="${f}"]`).click();
         /* деньги иногда уходят в минус и возвращаются: так проверяются подписи долга и подсказки */
         if (frames % 97 === 0) S.money -= Core.baseSalary(S) * 3;
-        /* иногда докупаем и убираем карту связей: так проверяется ссылка «убрать» */
-        if (frames % 53 === 0 && !q('network').disabled) q('network').click();
+        /* иногда докупаем и убираем карту связей между одной и двумя: ссылка «убрать» то видна, то скрыта (у одной карты убирать нечего) */
+        if (frames % 53 === 0 && S.deck.network < 2 && !q('network').disabled) q('network').click();
         if (frames % 131 === 0) { const c = document.querySelector('li[data-kind="network"] .max-btn'); if (!c.hidden && !c.disabled) c.click(); }
         /* бонусы за рекламу без ролика: так проверяются все состояния строк раздела «Бонусы», включая лимит */
         if (frames % 29 === 0) Core.startBoost(S);
