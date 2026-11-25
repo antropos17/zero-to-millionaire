@@ -18,7 +18,7 @@ const file = 'file://' + path.resolve(process.argv[2]);
       const [hero, home, epitaph] = (lk || 'base,base,base').split(',');
       const owned = [t && 'theme-' + t, hero !== 'base' && 'hero-' + hero, home !== 'base' && 'home-' + home, epitaph !== 'base' && 'epitaph-' + epitaph].filter(Boolean);
       const M = { owned, look: { theme: t || 'base', hero, home, epitaph } };
-      if (comfort) Object.assign(M, { owned: owned.concat(['speed8', 'autobuy']), speed: 8, autobuy: { on: true, reserve: 3, job: true, kinds: { gym: true, home: true, asset: true, reel: true, 'up:mult': true, 'up:star': true, 'up:insure': true, 'up:coach': true } } });
+      if (comfort) Object.assign(M, { owned: owned.concat(['speed8', 'autobuy']), speed: 8, autobuy: { on: true, reserve: 3, job: true, kinds: { gym: true, home: true, asset: true, reel: true, 'up:mult': true, 'up:star': true, 'up:insure': true, 'up:coach': true, 'up:mint': true, 'up:sick': true } } });
       if (scn) M.owned = M.owned.concat(['sc-' + scn]);
       localStorage.setItem('zero-to-millionaire-v2', JSON.stringify({ M }));
     }, [process.env.THEME || '', process.env.LOOK || '', COMFORT, SCN]);
@@ -57,7 +57,7 @@ const file = 'file://' + path.resolve(process.argv[2]);
           shifts.push({ label, dx: Math.round(s.currentRect.x - s.previousRect.x), dy: dt * db < 0 ? 0 : Math.round((dt + db) / 2), dh: Math.round(s.currentRect.height - s.previousRect.height), month: window.z2m.state().month });
         }
       }).observe({ type: 'layout-shift' });
-      const SEL = { 'cut:bill': 'bill', 'add:study': 'study', 'up:mult': 'up-mult', 'up:star': 'up-star', 'up:insure': 'up-insure', 'up:coach': 'up-coach', 'add:wild': 'wild' };
+      const SEL = { 'cut:bill': 'bill', 'add:study': 'study', 'up:mult': 'up-mult', 'up:star': 'up-star', 'up:insure': 'up-insure', 'up:coach': 'up-coach', 'up:mint': 'up-mint', 'up:sick': 'up-sick', 'add:wild': 'wild' };
       const q = (k) => document.querySelector(`li[data-kind="${SEL[k] || k}"] .btn-buy`);
       const rows = () => Array.from(document.querySelectorAll(tab === 'deck' ? '#deck li' : '#shop li')).map((li) => Math.round(li.getBoundingClientRect().height));
       const seen = new Set();
@@ -91,7 +91,7 @@ const file = 'file://' + path.resolve(process.argv[2]);
         }
         if (!comfort && !q('job').disabled) q('job').click();
         if (!comfort && S.health < 45 && !q('gym').disabled) q('gym').click();
-        const opts = ['asset', 'home', 'cut:bill', 'add:study', 'reel', 'up:mult', 'up:star', 'up:insure', 'up:coach', 'add:wild'].filter((k) => k !== 'add:study' || S.bought.study < 6).map((k) => ({ b: q(k), cost: Core.costOf(S, k) })).filter((o) => o.cost != null && !o.b.disabled && S.money >= o.cost * 1.5 && S.money < 700000).sort((a, b) => a.cost - b.cost);
+        const opts = ['asset', 'home', 'cut:bill', 'add:study', 'reel', 'up:mult', 'up:star', 'up:insure', 'up:coach', 'up:mint', 'up:sick', 'add:wild'].filter((k) => k !== 'add:study' || S.bought.study < 6).map((k) => ({ b: q(k), cost: Core.costOf(S, k) })).filter((o) => o.cost != null && !o.b.disabled && S.money >= o.cost * 1.5 && S.money < 700000).sort((a, b) => a.cost - b.cost);
         if (opts.length && !comfort) opts[0].b.click();
         const f = S.health < 35 ? 'health' : (Core.nextJob(S) && Core.age(S) < 40 ? 'study' : 'work');
         if (S.focus !== f) document.querySelector(`.focus button[data-focus="${f}"]`).click();

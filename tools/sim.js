@@ -20,7 +20,7 @@ if (process.env.T) {
   Core.ASSETS.forEach((a) => { a.income = Math.round(a.income * (as || 1)); });
 }
 const promote = (s) => { while (Core.act(s, 'job')); };
-const SHOP = ['asset', 'home', 'reel', 'add:study', 'cut:bill', 'up:mult', 'up:star', 'up:insure', 'up:coach', 'add:wild'];
+const SHOP = ['asset', 'home', 'reel', 'add:study', 'cut:bill', 'up:mult', 'up:star', 'up:insure', 'up:coach', 'up:mint', 'up:sick', 'add:wild'];
 
 const policies = {
   /* Игрок ушёл: никто ничего не нажимает, развилки проходят мимо */
@@ -72,7 +72,7 @@ const policies = {
         const ev = Core.expected(s), inc = ev - Core.passive(s);
         const gainOf = (kind) => { const t = JSON.parse(JSON.stringify(s)); return Core.act(t, kind) ? Core.expected(t) - ev : 0; };
         const opts = [];
-        for (const k of ['asset', 'home', 'reel', 'cut:bill', 'up:mult', 'up:insure', 'up:star', 'up:coach', 'add:wild']) { if (process.env.NO === k) continue; const c = Core.costOf(s, k); if (c != null) opts.push({ k, cost: c, per: gainOf(k) + (k === 'reel' ? inc * 0.04 : k === 'up:mult' && studying ? inc * 0.03 : k === 'up:star' ? inc * 0.03 : k === 'up:coach' ? inc * 0.02 : 0) }); }
+        for (const k of ['asset', 'home', 'reel', 'cut:bill', 'up:mult', 'up:insure', 'up:star', 'up:coach', 'up:mint', 'up:sick', 'add:wild']) { if (process.env.NO === k) continue; const c = Core.costOf(s, k); if (c != null) opts.push({ k, cost: c, per: gainOf(k) + (k === 'reel' ? inc * 0.04 : k === 'up:mult' && studying ? inc * 0.03 : k === 'up:star' ? inc * 0.03 : k === 'up:coach' ? inc * 0.02 : k === 'up:sick' ? inc * 0.01 : 0) }); }
         if (studying) {
           const c = Core.costOf(s, 'add:study'), need = nj.skill - s.skill;
           const o = Core.odds(s), t = JSON.parse(JSON.stringify(s)); Core.act(t, 'add:study'); const o2 = Core.odds(t);
@@ -163,10 +163,10 @@ function run(name, legacy, seed, life) {
 }
 
 function report(name, legacy, life, n = +process.env.N || 600) {
-  let wins = 0; const ages = [], finals = [], jobs = [], decks = [], peaks = [], ads = []; let forks = 0, charges = 0, reel = 0, capped = 0; const goals = {};
+  let wins = 0; const ages = [], finals = [], jobs = [], decks = [], peaks = [], ads = []; let forks = 0, charges = 0, reel = 0, capped = 0, mint = 0, sick = 0; const goals = {};
   for (let i = 0; i < n; i++) {
     const s = run(name, legacy, 1000 + i, life);
-    forks += s._forks; charges += s._charges; reel += s.reels4 ? 1 : 0; ads.push(s.ads); if (s.ads >= Core.AD_LIMIT) capped++;
+    forks += s._forks; charges += s._charges; reel += s.reels4 ? 1 : 0; mint += s.up.mint; sick += s.up.sick; ads.push(s.ads); if (s.ads >= Core.AD_LIMIT) capped++;
     if (s.wonAt != null) { wins++; ages.push(Core.START_AGE + s.wonAt / Core.YEAR); } else finals.push(s.money);
     peaks.push(s.peak);
     jobs.push(s.job); decks.push(Core.deckSize(s));
@@ -178,7 +178,7 @@ function report(name, legacy, life, n = +process.env.N || 600) {
   console.log(
     `${name.padEnd(9)} наследие=${legacy}  побед ${(100 * wins / n).toFixed(0).padStart(3)}%` +
     `  миллион p10/med/p90: ${q(ages, 0.1).toFixed(0)}/${q(ages, 0.5).toFixed(0)}/${q(ages, 0.9).toFixed(0)}` +
-    `  проигравшие med: $${Math.round(q(finals, 0.5))}  должность: ${q(jobs, 0.5)}  развилок: ${(forks / n).toFixed(1)}  звёзд: ${(charges / n).toFixed(1)}  колода: ${q(decks, 0.5)}` + (policies[name].ads ? `  реклама med/max: ${q(ads, 0.5)}/${q(ads, 1)}, упёрлись в лимит ${Math.round(100 * capped / n)}%` : '') + (STAY ? `  к 65: med $${(q(peaks, 0.5) / 1e6).toFixed(1)} млн, $5M ${Math.round(100 * peaks.filter((x) => x >= 5e6).length / n)}%, $25M ${Math.round(100 * peaks.filter((x) => x >= 2.5e7).length / n)}%, $100M ${Math.round(100 * peaks.filter((x) => x >= 1e8).length / n)}%` : '')
+    `  проигравшие med: $${Math.round(q(finals, 0.5))}  должность: ${q(jobs, 0.5)}  развилок: ${(forks / n).toFixed(1)}  звёзд: ${(charges / n).toFixed(1)}  колода: ${q(decks, 0.5)}  двор/больничный: ${Math.round(100 * mint / n)}%/${Math.round(100 * sick / n)}%` + (policies[name].ads ? `  реклама med/max: ${q(ads, 0.5)}/${q(ads, 1)}, упёрлись в лимит ${Math.round(100 * capped / n)}%` : '') + (STAY ? `  к 65: med $${(q(peaks, 0.5) / 1e6).toFixed(1)} млн, $5M ${Math.round(100 * peaks.filter((x) => x >= 5e6).length / n)}%, $25M ${Math.round(100 * peaks.filter((x) => x >= 2.5e7).length / n)}%, $100M ${Math.round(100 * peaks.filter((x) => x >= 1e8).length / n)}%` : '')
   );
   return goals;
 }

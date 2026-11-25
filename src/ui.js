@@ -33,7 +33,7 @@
   let M = freshMeta();
 
   function validState(s) {
-    if (!s || s.v !== 9) return false;
+    if (!s || s.v !== 10) return false;
     if (!Array.isArray(s.story) || !s.story.every((e) => e && typeof e === 'object' && typeof e.m === 'number' && isFinite(e.m) && typeof e.k === 'string')) return false;
     const nums = ['money', 'month', 'job', 'skill', 'health', 'network', 'home', 'assets', 'billsCut', 'cut', 'ms', 'life', 'peak', 'earned', 'charge', 'boost', 'boostAt', 'ads', 'starAt', 'saleAt'];
     const num = (v) => typeof v === 'number' && isFinite(v);
@@ -755,7 +755,7 @@
     asset: () => `Инвестиция: ${C.ASSETS[S.assets - 1].name}. В колоду легла карта Монеты`,
     reel: () => 'Поставил четвёртый барабан',
   };
-  const UP_FLOAT = { mult: 'Множитель!', star: 'Звезда быстрее', insure: 'Счета мягче', coach: 'Опыт ×2' };
+  const UP_FLOAT = { mult: 'Множитель!', star: 'Звезда быстрее', insure: 'Счета мягче', coach: 'Опыт ×2', mint: 'Монеты щедрее', sick: 'Больничный' };
   const FLOAT = { job: () => 'Повышение!', home: () => 'Новоселье!', asset: () => `+${money(C.assetIncome(S, S.assets - 1))} в мес.`, gym: () => 'здоровье +20', reel: () => 'Четыре барабана!' };
   function useBoost(li) {
     if (!C.boostReady(S) || modalOpen || forkOpen || chargeOpen || traitOpen || scOpen) return;
@@ -851,7 +851,7 @@
   const shopRows = {}, deckRows = {};
   const AD_ROWS = ['boost', 'ad-star', 'ad-sale'];
   const rowOf = (li) => ({ li, act: li.querySelector('.shop-act'), h: li.querySelector('h3'), p: li.querySelector('p'), b: li.querySelector('.btn-buy'), hint: li.querySelector('small'), max: li.querySelector('.max-btn'), was: false });
-  const SHOP_ICON = { boost: 'star', 'ad-star': 'star', 'ad-sale': 'finlit', job: 'work', gym: 'gym', home: 'home', asset: 'asset', reel: 'reel', 'up-mult': 'mult', 'up-star': 'star', 'up-insure': 'finlit', 'up-coach': 'coach' };
+  const SHOP_ICON = { boost: 'star', 'ad-star': 'star', 'ad-sale': 'finlit', job: 'work', gym: 'gym', home: 'home', asset: 'asset', reel: 'reel', 'up-mult': 'mult', 'up-star': 'star', 'up-insure': 'finlit', 'up-coach': 'coach', 'up-mint': 'coin', 'up-sick': 'health' };
   document.querySelectorAll('#shop li').forEach((li) => {
     li.querySelector('img').src = ICON[SHOP_ICON[li.dataset.kind]];
     shopRows[li.dataset.kind] = rowOf(li);
@@ -980,6 +980,11 @@
       star: (lvl, max) => (lvl < max ? `«Свой месяц» заряжается за ${C.CHARGE_NEED[lvl + 1]} пустых месяцев вместо ${C.CHARGE_NEED[lvl]}.` : `«Свой месяц» заряжается за ${C.CHARGE_NEED[lvl]} пустых месяцев.`),
       insure: (lvl, max) => (lvl < max ? `Счета забирают на ${Math.round(C.INSURE_CUT[lvl + 1] * 100)}% меньше денег` + (lvl ? `, сейчас на ${Math.round(C.INSURE_CUT[lvl] * 100)}%.` : '.') : `Счета забирают на ${Math.round(C.INSURE_CUT[lvl] * 100)}% меньше денег.`),
       coach: (lvl, max) => (lvl < max ? 'Символы получают вдвое больше опыта и быстрее растут в уровне.' : 'Символы получают вдвое больше опыта.'),
+      mint: (lvl, max) => {
+        const m = (n) => Math.round(n * (1 + C.MINT_BONUS));
+        return lvl < max ? `Пара Монет: пассив за ${m(C.PAY.coinPair)} мес. вместо ${C.PAY.coinPair}.` : `Пара Монет: ${m(C.PAY.coinPair)} мес. пассива, тройка ${m(C.PAY.coinTriple)}.`;
+      },
+      sick: () => 'Болезнь урезает зарплату вдвое меньше.',
     };
     C.UP_IDS.forEach((id) => {
       const lvl = s.up[id], max = C.UPGRADES[id].costs.length, cost = C.costOf(s, 'up:' + id);
@@ -1056,7 +1061,7 @@
   }
   let oddsKey = '';
   function renderOdds() {
-    const key = [S.focus, S.reels4, S.up.mult, S.up.insure].concat(C.SYMBOLS.map((k) => S.deck[k]), C.LEVELED.map((k) => S.xp[k])).join(':');
+    const key = [S.focus, S.reels4, S.up.mult, S.up.insure, S.up.mint, S.up.sick].concat(C.SYMBOLS.map((k) => S.deck[k]), C.LEVELED.map((k) => S.xp[k])).join(':');
     if (key === oddsKey) return;
     oddsKey = key;
     const o = C.odds(S), four = o.reels === 4;
@@ -1593,6 +1598,8 @@
     ['up:star', 'Быстрая звезда', 'Следующий уровень'],
     ['up:insure', 'Страховка', 'Следующий уровень'],
     ['up:coach', 'Тренер', 'Один уровень'],
+    ['up:mint', 'Монетный двор', 'Один уровень'],
+    ['up:sick', 'Больничный', 'Один уровень'],
   ];
   const ruleOn = (k) => (k === 'job' ? M.autobuy.job : M.autobuy.kinds[k]);
   const ruleCount = () => AUTO_RULES.filter(([k]) => ruleOn(k)).length;

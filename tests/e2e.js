@@ -147,7 +147,7 @@ const ok = (name, cond, extra) => { console.log((cond ? 'PASS ' : 'FAIL ') + nam
   await set(p, { money: 99999 });
   ok('значок на вкладке считает доступные покупки', Number(await p.textContent('#shopBadge')) >= 3, await p.textContent('#shopBadge'));
   const groups = await p.evaluate(() => Array.from(document.querySelectorAll('#shop > h3.sub')).map((h) => h.querySelector('.fold-t').textContent + ':' + Array.from(h.nextElementSibling.querySelectorAll('li')).map((li) => li.dataset.kind).join(',')).join(' | '));
-  ok('покупки разложены по разделам в нужном порядке', groups === 'Бонусы · 0 из 8:boost,ad-star,ad-sale | Жизнь:job,gym,home | Капитал:asset | Слот:reel,up-mult,up-star,up-insure,up-coach', groups);
+  ok('покупки разложены по разделам в нужном порядке', groups === 'Бонусы · 0 из 8:boost,ad-star,ad-sale | Жизнь:job,gym,home | Капитал:asset | Слот:reel,up-mult,up-star,up-insure,up-coach,up-mint,up-sick', groups);
   /* пара монет платит пассивный доход за 6 месяцев: работа до .387, учёба .516, здоровье .613, связи .677, шанс .774, монета .871 */
   await fix(p, { money: 100, assets: 1, deck: Object.assign({}, D0, { coin: 3 }) });
   const c0 = await p.evaluate(() => { const s = window.z2m.state(); return { money: s.money, sal: Core.salary(s), pas: Core.passive(s) }; });
@@ -321,13 +321,31 @@ const ok = (name, cond, extra) => { console.log((cond ? 'PASS ' : 'FAIL ') + nam
     const c = Core.newState(); c.up.insure = 2;
     return { billMult: r1.mult, billEvent: r1.event, mixMult: r2.mult, mixEvent: r2.event, base, insured: Core.effect(c, 'bill', 2).salaries, mean: Core.multMean(b) };
   });
+  const mn = await p.evaluate(() => {
+    const a = Core.newState(); a.money = 1000; a.assets = 2; a.deck.coin = 2;
+    const b = JSON.parse(JSON.stringify(a)); b.up.mint = 1;
+    const inc = Core.passive(a);
+    const ra = Core.resolve(a, ['coin', 'coin', 'work'], () => 0.999), rb = Core.resolve(b, ['coin', 'coin', 'work'], () => 0.999);
+    const o = Core.odds(a).coin, ev = Core.expected(b) - Core.expected(a), evWant = inc * (o.pair * 2 + o.triple * 8);
+    const c = Core.newState(), d = JSON.parse(JSON.stringify(c)); d.up.sick = 1;
+    const hf = (x) => [100, 40, 20, 0].map((h) => { x.health = h; return Core.healthFactor(x); }).join(',');
+    return { inc, ea: ra.event, eb: rb.event, coin3: Core.effect(b, 'coin', 3).months, ev, evWant, hfA: hf(c), hfB: hf(d) };
+  });
+  ok('Монетный двор: пара Монет даёт пассив за 8 месяцев вместо 6, тройка за 32, средний доход это учитывает', mn.inc > 0 && mn.ea === mn.inc * 6 && mn.eb === mn.inc * 8 && mn.coin3 === 32 && mn.ev > 0 && Math.abs(mn.ev - mn.evWant) < 1e-6, JSON.stringify(mn));
+  ok('Больничный: урезка зарплаты при плохом здоровье вдвое меньше', mn.hfA === '1,0.75,0.5,0.25' && mn.hfB === '1,0.875,0.75,0.625', mn.hfA + ' / ' + mn.hfB);
+  await set(p, { money: 40000 });
+  const upc = await p.evaluate(() => Core.costOf(window.z2m.state(), 'up:mint') + Core.costOf(window.z2m.state(), 'up:sick'));
+  await p.locator('li[data-kind="up-mint"] .btn-buy').click();
+  await p.locator('li[data-kind="up-sick"] .btn-buy').click();
+  s = await st(p);
+  ok('Монетный двор и Больничный покупаются кнопкой и становятся «Куплено»', s.up.mint === 1 && s.up.sick === 1 && s.money === 40000 - upc && /Куплено/.test(await p.textContent('li[data-kind="up-mint"]')) && /Куплено/.test(await p.textContent('li[data-kind="up-sick"]')) && /пара 8, тройка 32/.test(await p.textContent('#odds')), JSON.stringify({ up: s.up, money: s.money }));
   ok('множитель не трогает Счета, страховка их уменьшает', mb.billMult === null && mb.billEvent === -mb.base && mb.mixMult === 10 && mb.mixEvent === mb.base * 10 - mb.base && mb.insured === -0.25 && Math.abs(mb.mean - 1.69) < 1e-9, JSON.stringify(mb));
   await set(p, { money: 8000, charge: 9 });
   await p.locator('li[data-kind="up-star"] .btn-buy').click();
   s = await st(p);
   ok('быстрая звезда: заряд из 8, лишнее срезано', s.up.star === 1 && s.charge === 8 && (await p.textContent('#chargeVal')) === '8/8' && await p.locator('#chargeBtn').isEnabled(), await p.textContent('#chargeVal'));
   /* 5д. Сеты, Джокер и «Удачный год» */
-  await fix(p, { money: 1000, charge: 3, reels4: false, up: { mult: 0, star: 0, insure: 0, coach: 0 } });
+  await fix(p, { money: 1000, charge: 3, reels4: false, up: { mult: 0, star: 0, insure: 0, coach: 0, mint: 0, sick: 0 } });
   const st0 = await st(p);
   await force(p, [0.1, 0.5, 0.7]);
   await p.click('#spinBtn'); await p.click('#spinBtn'); await p.waitForTimeout(150);
@@ -476,7 +494,7 @@ const ok = (name, cond, extra) => { console.log((cond ? 'PASS ' : 'FAIL ') + nam
   }, KEY);
   await p.reload(); await enter(p);
   s = await st(p);
-  ok('старое сохранение продолжилось с колодой', s.v === 9 && s.sc === 'base' && s.scOptions === null && s.ads === 0 && s.sale === false && s.trait4 === false && s.up.mult === 0 && s.flags.gold === 0 && s.deck.wild === 0 && s.perks.genes === 0 && /опыт: 1$/.test(await p.textContent('#ptsLine')) && s.money === 5200 && s.job === 2 && s.life === 2 && s.charge === 0 && s.xp.work === 0 && s.reels4 === false && s.deck.work === 8 && s.deck.study === 5 && s.deck.coin === 1 && s.deck.chance === 4 && s.deck.bill === 4 && s.trait === null, JSON.stringify({ v: s.v, money: s.money, deck: s.deck }));
+  ok('старое сохранение продолжилось с колодой', s.v === 10 && s.up.mint === 0 && s.up.sick === 0 && s.sc === 'base' && s.scOptions === null && s.ads === 0 && s.sale === false && s.trait4 === false && s.up.mult === 0 && s.flags.gold === 0 && s.deck.wild === 0 && s.perks.genes === 0 && /опыт: 1$/.test(await p.textContent('#ptsLine')) && s.money === 5200 && s.job === 2 && s.life === 2 && s.charge === 0 && s.xp.work === 0 && s.reels4 === false && s.deck.work === 8 && s.deck.study === 5 && s.deck.coin === 1 && s.deck.chance === 4 && s.deck.bill === 4 && s.trait === null, JSON.stringify({ v: s.v, money: s.money, deck: s.deck }));
   await p.close();
 
   /* 10. Хранилище запрещено */
@@ -715,7 +733,7 @@ const ok = (name, cond, extra) => { console.log((cond ? 'PASS ' : 'FAIL ') + nam
   const am = (await meta(p)).autobuy;
   ok('после покупки: строка автопокупок в «Покупках», по умолчанию всё выключено', await p.locator('#autoBar').isVisible() && /выключены/.test(await p.textContent('#autoBar')) && am.on === false && am.job === false && Object.values(am.kinds).every((v) => v === false));
   await p.click('#autoEdit');
-  ok('окно «Автопокупки» открывается: главный выключатель, запас и девять правил', await p.locator('#autoLay').isVisible() && (await p.locator('#autoList button').count()) === 9 && (await p.locator('#autoRes button').count()) === 3);
+  ok('окно «Автопокупки» открывается: главный выключатель, запас и одиннадцать правил', await p.locator('#autoLay').isVisible() && (await p.locator('#autoList button').count()) === 11 && (await p.locator('#autoRes button').count()) === 3);
   await p.evaluate(() => { if (document.getElementById('autoBtn').getAttribute('aria-pressed') !== 'true') document.getElementById('autoBtn').click(); });
   const mOpen = (await st(p)).month; await p.waitForTimeout(1500);
   ok('пока окно открыто, месяц стоит', (await st(p)).month === mOpen);
@@ -800,7 +818,7 @@ const ok = (name, cond, extra) => { console.log((cond ? 'PASS ' : 'FAIL ') + nam
   ok(`×1 и ×8 при одной очереди случайностей: ${N8} месяцев совпадают до поля`, diff === -1 && slow.trail.length === N8 && quick.trail.length === N8, diff === -1 ? `развилок: ${slow.forks}` : `расходятся с месяца ${diff + 1}`);
   ok('на ×8 развилки открываются так же', quick.forks === slow.forks && quick.forks > 0, `развилок ${quick.forks} и ${slow.forks}`);
 
-  const NA = 120, ALL_AUTO = { on: true, reserve: 3, job: true, kinds: Object.fromEntries(['gym', 'home', 'asset', 'reel', 'up:mult', 'up:star', 'up:insure', 'up:coach'].map((k) => [k, true])) };
+  const NA = 120, ALL_AUTO = { on: true, reserve: 3, job: true, kinds: Object.fromEntries(['gym', 'home', 'asset', 'reel', 'up:mult', 'up:star', 'up:insure', 'up:coach', 'up:mint', 'up:sick'].map((k) => [k, true])) };
   const bought = [];
   const auto = await runLife({ seenHelp: true, auto: false, speed: 8, owned: ['speed8', 'autobuy'], autobuy: ALL_AUTO }, NA, async (q, i) => { bought[i] = await q.evaluate(() => window.z2m.autoLast()); });
   const hand = await runLife({ seenHelp: true, auto: false, speed: 8, owned: ['speed8'] }, NA, async (q, i) => {
