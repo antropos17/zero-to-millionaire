@@ -1468,7 +1468,7 @@ const Core = (() => {
     atWin('thin', 'Миллион с колодой не больше 28 карт', (w) => w.deck <= 28, () => false),
     atWin('nogold', 'Миллион без единого золотого варианта', (w) => !w.gold, (s) => s.flags.gold > 0),
     { id: 'levels', name: 'Три символа на третьем уровне', test: (s) => LEVELED.filter((k) => level(s, k) === 3).length >= 3 },
-    { id: 'villa', name: 'Дожить до виллы у моря', test: (s) => s.home === HOMES.length - 1 },
+    { id: 'villa', name: 'Купить виллу у моря', test: (s) => s.home === HOMES.length - 1 },
     { id: 'unicorn', name: 'Владелец единорога (с наследием)', test: (s) => s.job === JOBS.length - 1 },
     { id: 'yes10', name: 'Согласиться на 10 развилок за жизнь', test: (s) => s.flags.yes >= 10 },
     { id: 'sets', name: 'Собрать все шесть сетов за одну жизнь', test: (s) => s.flags.sets.length >= SETS.length },
