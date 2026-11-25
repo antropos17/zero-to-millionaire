@@ -191,7 +191,7 @@ const Core = (() => {
      kinds: какие покупки вкладки «Покупки» брать. По умолчанию всё выключено.
      Запас не ниже ×3: с ×1 и ×2 игрок, который ничего не нажимает, выигрывал заметно чаще и раньше бота nofocus
      (docs/BALANCE-REPORT.md, раздел «Автопокупки»). */
-  const AUTO_KINDS = ['gym', 'home', 'asset', 'reel', 'up:mult', 'up:star', 'up:insure', 'up:coach'];
+  const AUTO_KINDS = ['gym', 'home', 'asset', 'reel', 'up:mult', 'up:star', 'up:insure', 'up:coach', 'up:mint', 'up:sick'];
   const AUTO_RESERVES = [3, 4, 5];
   const normAuto = (a) => {
     const src = a && typeof a === 'object' && !Array.isArray(a) ? a : {}, ks = src.kinds && typeof src.kinds === 'object' ? src.kinds : {}, kinds = {};
@@ -254,12 +254,17 @@ const Core = (() => {
     star: { name: 'Быстрая звезда', costs: [8000, 40000] },
     insure: { name: 'Страховка', costs: [3000, 15000] },
     coach: { name: 'Тренер', costs: [25000] },
+    mint: { name: 'Монетный двор', costs: [20000] },
+    sick: { name: 'Больничный', costs: [5000] },
   };
   const UP_IDS = Object.keys(UPGRADES);
   /* Множитель: значения и их шансы в процентах на каждом уровне. Крутится только в месяц с хорошим событием. */
   const MULT_TABLES = [null, [[1, 80], [2, 15], [3, 5]], [[1, 74], [2, 16], [3, 7], [5, 3]], [[1, 68], [2, 17], [3, 9], [5, 4], [10, 2]]];
   const CHARGE_NEED = [10, 8, 6];
   const INSURE_CUT = [0, 0.4, 0.75];
+  /* Монетный двор: Монеты дают пассив за столько же месяцев плюс эта доля. Больничный: урезка зарплаты при плохом здоровье меньше на эту долю */
+  const MINT_BONUS = 1 / 3;
+  const SICK_CUT = 0.5;
   /* Золотой вариант развилки: на столько процентных пунктов выше шанс удачи */
   const GOLD_LUCK = 20;
 
@@ -280,13 +285,13 @@ const Core = (() => {
   function newState(perks, life, rng, scenarios) {
     const P = normPerks(perks), start = PERKS.cash.vals[P.cash];
     const s = {
-      v: 9,
+      v: 10,
       money: start, month: 0, job: 0, skill: 0, health: 100, network: PERKS.ties.vals[P.ties],
       home: 0, assets: 0,
       deck: Object.assign({}, START_DECK, { study: START_DECK.study + P.school, wild: P.joker }),
       bought: { study: 0, health: 0, network: 0, chance: 0, wild: 0 }, billsCut: 0, cut: 0,
       charge: P.star ? CHARGE_NEED[0] : 0, xp: { work: 0, study: 0, health: 0, network: 0 }, reels4: false,
-      up: { mult: 0, star: 0, insure: 0, coach: 0 }, boost: 0, boostAt: 0,
+      up: { mult: 0, star: 0, insure: 0, coach: 0, mint: 0, sick: 0 }, boost: 0, boostAt: 0,
       ads: 0, starAt: STAR_FIRST, saleAt: 0, sale: false, trait4: false,
       focus: 'work', fork: null, lastForks: [], ms: 0,
       trait: null, traitOptions: null,
@@ -384,6 +389,8 @@ const Core = (() => {
     if (s && s.v === 8) { s.v = 9; s.sc = SC_BASE; s.scOptions = null; }
     /* лимит рекламы стал меньше (16 → 8) без новой версии: старая жизнь доигрывает, но сверх лимита не берёт */
     if (s && s.v === 9 && s.ads > AD_LIMIT) s.ads = AD_LIMIT;
+    /* до v10 не было Монетного двора и Больничного */
+    if (s && s.v === 9) { s.v = 10; if (s.up) { s.up.mint = 0; s.up.sick = 0; } }
     return s;
   }
 
@@ -428,7 +435,7 @@ const Core = (() => {
   const memo = new Map();
   function analyze(s) {
     const w = weights(s), n = reelCount(s);
-    const key = SYMBOLS.map((k) => w[k]).join(',') + '|' + n + s.focus + LEVELED.map((k) => level(s, k)).join('') + s.up.insure;
+    const key = SYMBOLS.map((k) => w[k]).join(',') + '|' + n + s.focus + LEVELED.map((k) => level(s, k)).join('') + s.up.insure + s.up.mint;
     let a = memo.get(key);
     if (a) return a;
     const total = SYMBOLS.reduce((x, k) => x + w[k], 0), syms = SYMBOLS.filter((k) => w[k] > 0);
@@ -466,10 +473,8 @@ const Core = (() => {
   }
 
   function healthFactor(s) {
-    if (s.health <= 0) return 0.25;
-    if (s.health < 25) return 0.5;
-    if (s.health < 50) return 0.75;
-    return 1;
+    const f = s.health <= 0 ? 0.25 : s.health < 25 ? 0.5 : s.health < 50 ? 0.75 : 1;
+    return 1 - (1 - f) * (1 - SICK_CUT * s.up.sick);
   }
 
   const incomeMult = (s) => (1 + NET_PCT / 100 * Math.min(s.network, NET_CAP)) * (1 + 0.06 * s.home) * (1 + 0.1 * s.perks.genes);
@@ -520,7 +525,7 @@ const Core = (() => {
       case 'health': return { health: Math.round(BASE_FX.health[t] * m) * twice };
       case 'network': return { network: Math.round(BASE_FX.network[t] * m) * twice };
       case 'chance': return t ? { salaries: PAY.jackpot * twice } : { fork: true };
-      case 'coin': return { months: (t ? PAY.coinTriple : PAY.coinPair) * twice };
+      case 'coin': return { months: Math.round((t ? PAY.coinTriple : PAY.coinPair) * (1 + MINT_BONUS * s.up.mint)) * twice };
       case 'bill': return { salaries: -(t ? PAY.billTriple : PAY.billPair) * twice * (1 - INSURE_CUT[s.up.insure]), health: -(t ? 10 : 3) * twice };
     }
     return {};
@@ -1535,7 +1540,7 @@ const Core = (() => {
     AD_LIMIT, STAR_REST, STAR_FIRST, SALE_CUT, SALE_REST, adsLeft, starReady, chargeStar, saleReady, startSale, onSale, traitMore, extraTrait,
     MILESTONES, PAY, CARD_BASE, CARD_GROW, BILL_REMOVE, SKILL_PCT, NET_PCT, NET_CAP, LUCK_CAP, FORK_IDS, SETS, WILD_COSTS, PERKS, PERK_IDS, WEALTH, BOOST_LEN, BOOST_REST, BOOST_K,
     evaluate, normPerks, perkCost, lifePoints, retire, boostReady, startBoost, TRAITS, TRAIT_IDS, GOALS, CARD_NAME,
-    CHARGE_MAX, LEVELED, XP_LEVELS, LEVEL_MULT, REEL4_COST, UPGRADES, UP_IDS, MULT_TABLES, CHARGE_NEED, INSURE_CUT, GOLD_LUCK,
+    CHARGE_MAX, LEVELED, XP_LEVELS, LEVEL_MULT, REEL4_COST, UPGRADES, UP_IDS, MULT_TABLES, CHARGE_NEED, INSURE_CUT, MINT_BONUS, SICK_CUT, GOLD_LUCK,
     chargeMax, multTable, multMean, upCost,
     migrate, reelCount, level, effect, canCharge, chargedReels, deckSize, addCost, removeCost, pickTrait, forkAllowed,
     newState, age, monthsLeft, weights, odds, healthFactor, incomeMult, baseSalary, salary, luck, passive, assetIncome,

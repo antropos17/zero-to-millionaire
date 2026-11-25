@@ -87,6 +87,8 @@ const ok = (name, cond, extra) => { if (cond) passed++; else { failed++; console
   olds.v7 = Object.assign(JSON.parse(JSON.stringify(v6)), { v: 7, boost: 5, boostAt: 180, flags: Object.assign({}, v6.flags, { gold: 2 }), story: [{ m: 20, k: 'job', i: 1 }, { m: 90, k: 'fork', t: 'Свадьба', pick: 'gold', d: 0 }] });
   /* v8: последняя версия до сценариев старта */
   olds.v8 = Object.assign(JSON.parse(JSON.stringify(olds.v7)), { v: 8, ads: 2, starAt: 0, saleAt: 0, sale: false, trait4: false });
+  /* v9: последняя версия до Монетного двора и Больничного */
+  olds.v9 = Object.assign(JSON.parse(JSON.stringify(olds.v8)), { v: 9, sc: 'base', scOptions: null });
   for (const [name, S] of Object.entries(olds)) {
     const before = errors.length;
     const p = await open(null, JSON.stringify({ S, M: { seenHelp: true, auto: false, goals: ['m50'], best: 400 }, t: Date.now() }));
@@ -94,9 +96,9 @@ const ok = (name, cond, extra) => { if (cond) passed++; else { failed++; console
     await p.click('#menuPlay'); await p.waitForTimeout(500);
     const s = await st(p);
     const pts = await p.textContent('#ptsLine');
-    ok(`сохранение ${name}: перенесено без потерь`, errors.length === before && s.v === 9 && s.sc === 'base' && s.scOptions === null && s.ads === Math.min(8, (S.flags && S.flags.gold) || 0) && s.sale === false && s.trait4 === false && s.money === S.money && s.life === S.life && s.job === S.job && s.deck.wild === 0 && s.perks.genes === 0 && new RegExp('Жизнь ' + S.life).test(menu) && !(await junk(p)), JSON.stringify({ v: s.v, money: s.money, pts, err: errors.slice(before) }));
+    ok(`сохранение ${name}: перенесено без потерь`, errors.length === before && s.v === 10 && s.up.mint === 0 && s.up.sick === 0 && s.up.mult === ((S.up && S.up.mult) || 0) && s.sc === 'base' && s.scOptions === null && s.ads === Math.min(8, (S.flags && S.flags.gold) || 0) && s.sale === false && s.trait4 === false && s.money === S.money && s.life === S.life && s.job === S.job && s.deck.wild === 0 && s.perks.genes === 0 && new RegExp('Жизнь ' + S.life).test(menu) && !(await junk(p)), JSON.stringify({ v: s.v, money: s.money, pts, err: errors.slice(before) }));
     if (name === 'v8') ok('сохранение v9 со старым лимитом: счётчик рекламы 12 приводится к новому лимиту 8', await p.evaluate(() => Core.migrate({ v: 9, ads: 12 }).ads) === 8);
-    if (name === 'v6' || name === 'v7' || name === 'v8') {
+    if (name === 'v6' || name === 'v7' || name === 'v8' || name === 'v9') {
       const head = await p.textContent('#adsHead');
       const rows = await p.evaluate(() => ['boost', 'ad-star', 'ad-sale'].map((k) => document.querySelector(`li[data-kind="${k}"] .btn-buy`).textContent).join(' | '));
       ok(`сохранение ${name}: черта, наследие и летопись на месте, бонусы считаются с уже взятого золота`, s.trait === 'frugal' && s.perks.sale === 1 && s.deck.work === 10 && (name === 'v6' ? s.story.length === 0 && s.boost === 0 : s.story.length === 2 && s.boost === 5 && s.boostAt === 180) && head === `Бонусы · ${S.flags.gold} из 8` && (name !== 'v6' ? /Идёт/.test(rows) : true), JSON.stringify({ head, rows, story: s.story.length }));
@@ -244,7 +246,7 @@ const ok = (name, cond, extra) => { if (cond) passed++; else { failed++; console
     await p.close();
     return r;
   };
-  const OFF = (a) => a && a.on === false && a.job === false && a.reserve === 3 && Object.values(a.kinds).every((v) => v === false) && Object.keys(a.kinds).length === 8;
+  const OFF = (a) => a && a.on === false && a.job === false && a.reserve === 3 && Object.values(a.kinds).every((v) => v === false) && Object.keys(a.kinds).length === 10;
   const RULES = { on: true, reserve: 3, job: true, kinds: { gym: true, home: true, asset: true } };
   const comfortCases = [
     ['×8 без покупки', { speed: 8 }, (r) => r.speed === 1 && !r.bar],
