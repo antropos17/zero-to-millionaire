@@ -463,14 +463,28 @@ img, svg { display: block; }
 #deck li.on h3 { color: var(--blue); }
 .sub { font-family: var(--display); font-weight: 700; font-size: 13px; margin-top: 16px; padding-top: 12px; border-top: 2px solid var(--paper-2); }
 
-/* Покупки по разделам: заголовки в стиле .sub, но плотнее, чтобы не съесть первый экран */
-.shop-groups .sub { margin-top: 12px; padding-top: 8px; line-height: 16px; }
-.shop-groups .sub:first-child { margin-top: 6px; padding-top: 0; border-top: 0; }
-.shop-groups .shop { padding-top: 6px; }
+/* Покупки по разделам: заголовок в стиле .sub — кнопка, сворачивает раздел.
+   Зона нажатия 44 px набрана полями кнопки вместо прежних отступов, высота строки та же.
+   Сворачивание мгновенное, без анимации. Счётчик: сколько строк раздела можно купить сейчас, место под него всегда занято */
+.shop-groups .sub { margin: 0; padding: 0; border: 0; line-height: 16px; }
+.shop-groups .shop { padding-top: 0; }
+.shop-groups .shop[hidden] { display: none; }
+.fold { display: flex; align-items: center; gap: 8px; width: 100%; height: 44px; padding: 14px 2px 0 0; border: 0; border-top: 2px solid var(--paper-2); background: none; text-align: left; cursor: pointer; }
+.shop-groups .sub:first-child .fold { border-top: 0; }
+.fold-t { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fold-n { flex: none; min-width: 22px; height: 18px; padding: 0 6px; border-radius: 999px; background: var(--yellow); color: var(--navy); font-family: var(--body); font-size: 12px; font-weight: 900; line-height: 18px; text-align: center; font-variant-numeric: tabular-nums; }
+.fold-n[data-empty="1"] { visibility: hidden; }
+.fold::after { content: ""; flex: none; margin-left: auto; width: 8px; height: 8px; border-right: 2px solid; border-bottom: 2px solid; transform: translateY(-2px) rotate(45deg); }
+.fold[aria-expanded="false"]::after { transform: rotate(-45deg); }
+/* низкий телефон: заголовки прежней высоты, чтобы первый экран вмещал столько же строк;
+   до 44 px зону добирает невидимый край над пустыми полями соседних строк (кнопки строк лежат выше него) */
 @media (max-height: 700px) and (max-width: 919px) {
-  .shop-groups .sub { margin-top: 6px; padding-top: 4px; font-size: 12px; line-height: 14px; }
-  .shop-groups .sub:first-child { margin-top: 0; padding-top: 0; }
-  .shop-groups .shop { padding-top: 3px; }
+  .shop-groups .sub { font-size: 12px; line-height: 14px; }
+  .shop-groups .sub:first-child { margin-top: -4px; }
+  .fold { position: relative; height: 29px; padding-top: 7px; }
+  .shop-groups .sub:first-child .fold { height: 33px; padding-top: 4px; }
+  .fold::before { content: ""; position: absolute; left: 0; right: 0; top: -8px; bottom: -9px; }
+  .shop-groups .sub:first-child .fold::before { top: 0; bottom: -11px; }
 }
 
 /* Цели и черта */
