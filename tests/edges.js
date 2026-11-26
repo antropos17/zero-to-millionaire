@@ -15,7 +15,7 @@ const ok = (name, cond, extra) => { if (cond) passed++; else { failed++; console
     p.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
     await p.goto(file);
     if (save !== undefined) {
-      await p.evaluate(([k, v]) => { localStorage.setItem(k, v); localStorage.setItem = () => {}; }, [KEY, save]);
+      await p.evaluate(([k, v]) => { localStorage.setItem(k, v); Storage.prototype.setItem = function () {}; }, [KEY, save]);
       await p.reload();
     }
     await p.waitForSelector('#menuPlay', { state: 'visible' });
