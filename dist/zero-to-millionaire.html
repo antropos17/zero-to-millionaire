@@ -2337,6 +2337,70 @@ const Core = (() => {
         };
       },
     },
+
+    /* ----- семья, машина и поздние годы ----- */
+    newcar: {
+      ages: [22, 50],
+      make(s) {
+        const b = baseSalary(s), cost = b * 6, p = (50 + luck(s)) / 100;
+        return {
+          title: 'Пора менять машину', text: 'Старая третий раз за год стоит у мастера.',
+          a: { label: `Новая за ${usd(cost)}`, note: '+1 карта Работы: успеваешь на дальние заказы', cost, run(st) { st.money -= cost; shiftCards(st, 'work', 1); return { text: 'Купил новую машину', tone: 'good' }; } },
+          b: { label: `Подержанная за ${usd(b)}`, note: `${pct(p)}: прослужит без проблем. ${pct(1 - p)}: ещё −${usd(b * 2)} на ремонт`,
+            run(st, rng) { st.money -= b; if (rng() < p) return { text: 'Подержанная машина ездит', tone: 'plain' }; st.money -= b * 2; return { text: 'Подержанная машина ушла в ремонт', tone: 'bad' }; } },
+        };
+      },
+    },
+    parents: {
+      ages: [45, 64], once: true,
+      make(s) {
+        const b = baseSalary(s);
+        return {
+          title: 'Родителям нужна помощь', text: 'Отец после операции, маме одной с ним тяжело.',
+          a: { label: 'Ездить к ним каждые выходные', note: `Связи +2, здоровье −10, −${usd(b)}`, run(st) { st.network += 2; hp(st, -10); st.money -= b; return { text: 'Выходные у родителей', tone: 'good' }; } },
+          b: { label: 'Перевезти к себе', note: 'Связи +1, но +1 карта Счетов в колоду', run(st) { st.network += 1; shiftCards(st, 'bill', 1); return { text: 'Родители переехали к тебе', tone: 'plain' }; } },
+        };
+      },
+    },
+    pension: {
+      ages: [55, 64], once: true,
+      /* авто-золото не умеет назвать «−1 карта Счетов» (видит только прибавку карт) и написало бы просто «Бесплатно» */
+      gold() {
+        return { label: 'Взносы доплачивает работодатель', note: '−1 карта Счетов, бесплатно', run(st) { shiftCards(st, 'bill', -1); return { text: 'Работодатель оплатил пенсионные взносы', tone: 'good' }; } };
+      },
+      ok: (s) => s.deck.bill > MIN_CARDS.bill,
+      make(s) {
+        const cost = baseSalary(s) * 4;
+        return {
+          title: 'Пора подумать о пенсии', text: 'Консультант в банке разложил три графика и налил чаю.',
+          a: { label: `Отложить ${usd(cost)}`, note: '−1 карта Счетов: в старости меньше трат', cost, run(st) { st.money -= cost; shiftCards(st, 'bill', -1); return { text: 'Начал копить на пенсию', tone: 'good' }; } },
+          b: { label: 'Пожить для себя', note: 'Здоровье +8', run(st) { hp(st, 8); return { text: 'Решил пожить для себя', tone: 'plain' }; } },
+        };
+      },
+    },
+    grandchild: {
+      ages: [52, 64], once: true,
+      make(s) {
+        const b = baseSalary(s);
+        return {
+          title: 'Родился внук', text: 'Дети спрашивают, сможешь ли иногда с ним посидеть.',
+          a: { label: 'Брать внука на выходные', note: `+1 карта Здоровья, связи +2, −${usd(b * 2)}`, run(st) { shiftCards(st, 'health', 1); st.network += 2; st.money -= b * 2; return { text: 'Выходные с внуком', tone: 'good' }; } },
+          b: { label: 'Видеться по праздникам', note: NOTHING },
+        };
+      },
+    },
+    abroad: {
+      ages: [55, 64], once: true,
+      ok: (s) => s.health < 90,
+      make(s) {
+        const cost = baseSalary(s) * 4;
+        return {
+          title: 'Переехать к морю за границу', text: 'Друзья уже там и каждый вечер шлют закаты.',
+          a: { label: `Переехать за ${usd(cost)}`, note: 'Здоровье +20, связи −4', cost, run(st) { st.money -= cost; hp(st, 20); st.network = Math.max(0, st.network - 4); return { text: 'Переехал к морю', tone: 'good' }; } },
+          b: { label: 'Остаться дома', note: 'Связи +1', run(st) { st.network += 1; return { text: 'Остался дома, среди своих', tone: 'plain' }; } },
+        };
+      },
+    },
   };
   const FORK_IDS = Object.keys(FORKS);
 
@@ -2362,6 +2426,7 @@ const Core = (() => {
     mba: 'MBA за счёт компании', carrepair: 'Починить по гарантии', inheritance: 'Принять, юрист снял долги', doctor: 'Сменить режим по страховке',
     midlife: 'Мотоцикл отдал знакомый', college: 'Учёба по гранту', heart: 'Обследование по страховке', mentoring: 'Взять стажёров в рабочее время',
     dacha: 'Дачу отдают даром', volunteer: 'Ходить, работа отпускает', kitten: 'Забрать, приют даёт корм', taxrefund: 'Оформить через приложение',
+    newcar: 'Новая машина за счёт фирмы', parents: 'Ездить по очереди с сестрой', grandchild: 'Брать внука, сваты помогают', abroad: 'Переехать, дети оплатили дорогу',
   };
   const GOLD_TEXT = { gamerelease: 'Прошёл игру в отгулах', inheritance: 'Принял наследство без долгов', nightshift: 'Месяц дневных смен', carrepair: 'Починил машину по гарантии', midlife: 'Мотоцикл достался даром', dacha: 'Дача досталась даром' };
   const snap = (st) => ({ money: st.money, health: st.health, network: st.network, skill: st.skill, deck: Object.assign({}, st.deck) });
