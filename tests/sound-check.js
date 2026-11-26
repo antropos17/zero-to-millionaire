@@ -4,7 +4,7 @@
    выключенный звук ничего не декодирует и не играет, месяц проигрыша звучит только остановками.
    Запуск: node tests/sound-check.js dist/sound-check.html [dist/zero-to-millionaire.html] */
 const path = require('path');
-const { chromium } = require('playwright');
+const chromium = require('playwright')[process.env.BROWSER || 'chromium']; // BROWSER=webkit|firefox
 
 const url = (f) => 'file:///' + f.split(path.sep).join('/');
 let bad = 0;

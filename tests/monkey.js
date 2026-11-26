@@ -1,5 +1,5 @@
 /* «Обезьяний» тест: случайные нажатия по всему, что видно и доступно, с перезагрузками. Ловит ошибки, мусор в тексте, тупики и застревания. */
-const { chromium } = require('playwright');
+const chromium = require('playwright')[process.env.BROWSER || 'chromium']; // BROWSER=webkit|firefox
 const path = require('path');
 const file = 'file://' + path.resolve(process.argv[2]);
 const SECONDS = +process.argv[3] || 70;
