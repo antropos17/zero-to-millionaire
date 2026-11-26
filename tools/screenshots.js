@@ -1,5 +1,5 @@
 /* Снимки после чистки: покупки, колода, цели, меню на телефоне и десктопе */
-const { chromium } = require('playwright');
+const chromium = require('playwright')[process.env.BROWSER || 'chromium']; // BROWSER=webkit|firefox
 const path = require('path');
 const file = 'file://' + path.resolve(process.argv[2]);
 const out = process.argv[3];
