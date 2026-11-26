@@ -378,7 +378,7 @@ const ok = (name, cond, extra) => { console.log((cond ? 'PASS ' : 'FAIL ') + nam
 
   /* 6. Сохранение и офлайн */
   await p.click('#autoBtn');
-  await p.evaluate((k) => { const set = localStorage.setItem.bind(localStorage); localStorage.setItem = (key, val) => { if (key === k) { const v = JSON.parse(val); v.t = Date.now() - 30 * 60000; val = JSON.stringify(v); } set(key, val); }; }, KEY);
+  await p.evaluate((k) => { const set = Storage.prototype.setItem; Storage.prototype.setItem = function (key, val) { if (this === localStorage && key === k) { const v = JSON.parse(val); v.t = Date.now() - 30 * 60000; val = JSON.stringify(v); } set.call(this, key, val); }; }, KEY);
   await p.evaluate(() => { const s = window.z2m.state(); if (s.fork) s.fork = null; });
   await p.click('#autoBtn');
   await p.evaluate(() => window.z2m.refresh());
@@ -490,7 +490,7 @@ const ok = (name, cond, extra) => { console.log((cond ? 'PASS ' : 'FAIL ') + nam
     const old = { v: 2, money: 5200, month: 40, job: 2, skill: 9, health: 77, network: 3, home: 1, assets: 1, finlit: 0, courses: 4, focus: 'study', fork: null, lastFork: null, ms: 1, legacy: 1, life: 2, status: 'playing', peak: 5200, wonAt: null, earned: 9000 };
     localStorage.setItem(k, JSON.stringify({ S: old, M: { seenHelp: true, auto: false }, t: Date.now() }));
     /* текущая страница при закрытии не должна перезаписать подложенное сохранение */
-    localStorage.setItem = () => {};
+    Storage.prototype.setItem = function () {};
   }, KEY);
   await p.reload(); await enter(p);
   s = await st(p);
