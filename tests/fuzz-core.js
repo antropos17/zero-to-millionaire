@@ -3,7 +3,7 @@ const Core = require('../src/core.js');
 function mulberry(seed) { let a = seed >>> 0; return () => { a |= 0; a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 const bad = {};
 const note = (k, d) => { if (!bad[k]) { bad[k] = { n: 0, d }; } bad[k].n += 1; };
-const KINDS = ['job', 'gym', 'home', 'asset', 'reel', 'add:study', 'add:health', 'add:network', 'add:chance', 'add:wild', 'add:work', 'add:coin', 'add:bill', 'cut:study', 'cut:health', 'cut:network', 'cut:chance', 'cut:bill', 'cut:work', 'cut:coin', 'cut:wild', 'up:mult', 'up:star', 'up:insure', 'up:coach', 'up:mint', 'up:sick', 'up:nope', 'nope', ''];
+const KINDS = ['job', 'gym', 'home', 'asset', 'reel', 'add:study', 'add:health', 'add:network', 'add:chance', 'add:wild', 'add:work', 'add:coin', 'add:bill', 'cut:study', 'cut:health', 'cut:network', 'cut:chance', 'cut:bill', 'cut:work', 'cut:coin', 'cut:wild', 'up:mult', 'up:star', 'up:insure', 'up:coach', 'up:mint', 'up:sick', 'up:club', 'up:ref', 'up:nope', 'nope', ''];
 function check(s, where) {
   const fin = (v) => typeof v === 'number' && isFinite(v);
   for (const k of ['money', 'month', 'job', 'skill', 'health', 'network', 'home', 'assets', 'charge', 'boost', 'boostAt', 'ms', 'peak', 'earned', 'ads', 'starAt', 'saleAt']) if (!fin(s[k])) note('не число: ' + k, where);
@@ -23,6 +23,13 @@ function check(s, where) {
   if (s.status === 'lost' && s.wonAt != null) note('проигрыш с миллионом', where);
   if ('_gold' in s) note('утёк служебный флаг _gold', where);
   if (s.job < 0 || s.job >= Core.JOBS.length || s.home < 0 || s.home >= Core.HOMES.length || s.assets > Core.ASSETS.length) note('индекс вне списка', where);
+  if (!Number.isInteger(s.up.club) || s.up.club < 0 || s.up.club > Core.UPGRADES.club.costs.length || (s.up.ref !== 0 && s.up.ref !== 1)) note('Клуб или Рекомендации вне границ', where + ` ${s.up.club}/${s.up.ref}`);
+  /* порог должности: без Рекомендаций как в списке, с ними ниже не больше чем на REF_PCT × REF_CAP процентов; act('job') смотрит на тот же порог */
+  if (Core.nextJob(s)) {
+    const base = Core.JOBS[s.job + 1].skill, need = Core.jobNeed(s);
+    if (need !== Core.jobNeed(s, s.job + 1) || need > base || (!s.up.ref && need !== base) || need < Math.ceil(base * (1 - Core.REF_PCT * Core.REF_CAP / 100))) note('порог должности считает не так', where + ` ${need}/${base}`);
+    if (s.status === 'playing' && !s.fork && !s.traitOptions && !s.scOptions) { const t = JSON.parse(JSON.stringify(s)); if (Core.act(t, 'job') !== (s.skill >= need)) note('повышение не по порогу jobNeed', where + ` ${s.skill}/${need}`); }
+  }
   if (s.status === 'playing') {
     const o = Core.odds(s);
     const sum = Core.SYMBOLS.reduce((a, k) => a + o[k].p, 0);
@@ -54,7 +61,9 @@ function autoCheck(s, rules, where) {
   autoBought += got.length;
   if ((t.fork || t.traitOptions || t.status !== 'playing' || !rules.on) && got.length) note('автопокупка не вовремя', where);
   if (m0 >= 0 && s.money < 0) note('автопокупки увели деньги в минус', where + ` ${m0}->${s.money}`);
-  for (const k of ['focus', 'ads', 'boost', 'boostAt', 'starAt', 'saleAt', 'sale', 'perks', 'fork', 'traitOptions', 'trait', 'trait4', 'month', 'skill', 'network']) if (JSON.stringify(t[k]) !== JSON.stringify(s[k])) note('автопокупки тронули ' + k, where);
+  for (const k of ['focus', 'ads', 'boost', 'boostAt', 'starAt', 'saleAt', 'sale', 'perks', 'fork', 'traitOptions', 'trait', 'trait4', 'month', 'skill']) if (JSON.stringify(t[k]) !== JSON.stringify(s[k])) note('автопокупки тронули ' + k, where);
+  /* связи меняет только Клуб: +CLUB_NET за уровень */
+  if (s.network !== t.network + Core.CLUB_NET * got.filter((b) => b.kind === 'up:club').length) note('автопокупки тронули network не через Клуб', where);
   for (const b of got) {
     if (b.kind !== 'job' && !Core.AUTO_KINDS.includes(b.kind)) note('автопокупка вне списка: ' + b.kind, where);
     if (b.kind !== 'job' && t.sale) note('автопокупка потратила скидку', where);
@@ -65,6 +74,16 @@ function autoCheck(s, rules, where) {
     if (!Core.act(t, b.kind)) note('ручная покупка того же не прошла: ' + b.kind, where);
   }
   if (JSON.stringify(t) !== JSON.stringify(s)) note('автопокупки не равны тем же ручным покупкам', where);
+}
+/* миграция v10 → v11: сохранение без Клуба и Рекомендаций получает их нулевыми, остальное не меняется */
+{
+  const s = Core.newState(), old = JSON.parse(JSON.stringify(s));
+  old.v = 10; delete old.up.club; delete old.up.ref;
+  const m = Core.migrate(old);
+  if (m.v !== 11 || m.up.club !== 0 || m.up.ref !== 0 || JSON.stringify(m) !== JSON.stringify(s)) note('миграция v10 → v11', JSON.stringify(m.up));
+  const f = Core.newState(); f.money = 1e6;
+  for (let i = 0; i < 4; i++) if (!Core.act(f, 'up:club')) note('Клуб не покупается', String(i));
+  if (Core.act(f, 'up:club') || f.network !== Core.CLUB_NET * 4) note('Клуб: уровней или связей не столько', `${f.up.club}/${f.network}`);
 }
 let scLives = 0;
 let lives = 0, steps = 0, forks = 0, golds = 0, won = 0, lost = 0, retired = 0, maxMoney = 0;

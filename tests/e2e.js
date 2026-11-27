@@ -345,7 +345,7 @@ const ok = (name, cond, extra) => { console.log((cond ? 'PASS ' : 'FAIL ') + nam
   s = await st(p);
   ok('быстрая звезда: заряд из 8, лишнее срезано', s.up.star === 1 && s.charge === 8 && (await p.textContent('#chargeVal')) === '8/8' && await p.locator('#chargeBtn').isEnabled(), await p.textContent('#chargeVal'));
   /* 5д. Сеты, Джокер и «Удачный год» */
-  await fix(p, { money: 1000, charge: 3, reels4: false, up: { mult: 0, star: 0, insure: 0, coach: 0, mint: 0, sick: 0 } });
+  await fix(p, { money: 1000, charge: 3, reels4: false, up: { mult: 0, star: 0, insure: 0, coach: 0, mint: 0, sick: 0, club: 0, ref: 0 } });
   const st0 = await st(p);
   await force(p, [0.1, 0.5, 0.7]);
   await p.click('#spinBtn'); await p.click('#spinBtn'); await p.waitForTimeout(150);
@@ -494,7 +494,7 @@ const ok = (name, cond, extra) => { console.log((cond ? 'PASS ' : 'FAIL ') + nam
   }, KEY);
   await p.reload(); await enter(p);
   s = await st(p);
-  ok('старое сохранение продолжилось с колодой', s.v === 10 && s.up.mint === 0 && s.up.sick === 0 && s.sc === 'base' && s.scOptions === null && s.ads === 0 && s.sale === false && s.trait4 === false && s.up.mult === 0 && s.flags.gold === 0 && s.deck.wild === 0 && s.perks.genes === 0 && /опыт: 1$/.test(await p.textContent('#ptsLine')) && s.money === 5200 && s.job === 2 && s.life === 2 && s.charge === 0 && s.xp.work === 0 && s.reels4 === false && s.deck.work === 8 && s.deck.study === 5 && s.deck.coin === 1 && s.deck.chance === 4 && s.deck.bill === 4 && s.trait === null, JSON.stringify({ v: s.v, money: s.money, deck: s.deck }));
+  ok('старое сохранение продолжилось с колодой', s.v === 11 && s.up.club === 0 && s.up.ref === 0 && s.up.mint === 0 && s.up.sick === 0 && s.sc === 'base' && s.scOptions === null && s.ads === 0 && s.sale === false && s.trait4 === false && s.up.mult === 0 && s.flags.gold === 0 && s.deck.wild === 0 && s.perks.genes === 0 && /опыт: 1$/.test(await p.textContent('#ptsLine')) && s.money === 5200 && s.job === 2 && s.life === 2 && s.charge === 0 && s.xp.work === 0 && s.reels4 === false && s.deck.work === 8 && s.deck.study === 5 && s.deck.coin === 1 && s.deck.chance === 4 && s.deck.bill === 4 && s.trait === null, JSON.stringify({ v: s.v, money: s.money, deck: s.deck }));
   await p.close();
 
   /* 10. Хранилище запрещено */

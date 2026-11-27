@@ -15,7 +15,8 @@ fs.writeFileSync(tmp, execFileSync('git', ['show', ref + ':src/core.js'], { cwd:
 const Old = require(tmp), New = require(path.join(root, 'src/core.js'));
 function mulberry(seed) { let a = seed >>> 0; return () => { a |= 0; a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 const KINDS = ['job', 'gym', 'home', 'asset', 'reel', 'add:study', 'add:chance', 'cut:bill', 'up:mult', 'up:star', 'up:insure', 'up:coach'];
-const strip = (s) => { const t = JSON.parse(JSON.stringify(s)); delete t.v; delete t.sc; delete t.scOptions; return JSON.stringify(t); };
+/* новые поля, которых может не быть в старой версии, сравниваются только когда есть в обеих: Клуб и Рекомендации (v11) жизни здесь не покупают */
+const strip = (s) => { const t = JSON.parse(JSON.stringify(s)); delete t.v; delete t.sc; delete t.scOptions; if (t.up && !t.up.club && !t.up.ref) { delete t.up.club; delete t.up.ref; } return JSON.stringify(t); };
 /* одна жизнь; owned — купленные сценарии (в новой версии), выбирается «Обычный старт» */
 function life(Core, seed, owned) {
   const rng = mulberry(seed), trail = [];

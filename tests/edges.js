@@ -96,7 +96,7 @@ const ok = (name, cond, extra) => { if (cond) passed++; else { failed++; console
     await p.click('#menuPlay'); await p.waitForTimeout(500);
     const s = await st(p);
     const pts = await p.textContent('#ptsLine');
-    ok(`сохранение ${name}: перенесено без потерь`, errors.length === before && s.v === 10 && s.up.mint === 0 && s.up.sick === 0 && s.up.mult === ((S.up && S.up.mult) || 0) && s.sc === 'base' && s.scOptions === null && s.ads === Math.min(8, (S.flags && S.flags.gold) || 0) && s.sale === false && s.trait4 === false && s.money === S.money && s.life === S.life && s.job === S.job && s.deck.wild === 0 && s.perks.genes === 0 && new RegExp('Жизнь ' + S.life).test(menu) && !(await junk(p)), JSON.stringify({ v: s.v, money: s.money, pts, err: errors.slice(before) }));
+    ok(`сохранение ${name}: перенесено без потерь`, errors.length === before && s.v === 11 && s.up.club === 0 && s.up.ref === 0 && s.up.mint === 0 && s.up.sick === 0 && s.up.mult === ((S.up && S.up.mult) || 0) && s.sc === 'base' && s.scOptions === null && s.ads === Math.min(8, (S.flags && S.flags.gold) || 0) && s.sale === false && s.trait4 === false && s.money === S.money && s.life === S.life && s.job === S.job && s.deck.wild === 0 && s.perks.genes === 0 && new RegExp('Жизнь ' + S.life).test(menu) && !(await junk(p)), JSON.stringify({ v: s.v, money: s.money, pts, err: errors.slice(before) }));
     if (name === 'v8') ok('сохранение v9 со старым лимитом: счётчик рекламы 12 приводится к новому лимиту 8', await p.evaluate(() => Core.migrate({ v: 9, ads: 12 }).ads) === 8);
     if (name === 'v6' || name === 'v7' || name === 'v8' || name === 'v9') {
       const head = await p.textContent('#adsHead');
@@ -246,7 +246,7 @@ const ok = (name, cond, extra) => { if (cond) passed++; else { failed++; console
     await p.close();
     return r;
   };
-  const OFF = (a) => a && a.on === false && a.job === false && a.reserve === 3 && Object.values(a.kinds).every((v) => v === false) && Object.keys(a.kinds).length === 10;
+  const OFF = (a) => a && a.on === false && a.job === false && a.reserve === 3 && Object.values(a.kinds).every((v) => v === false) && Object.keys(a.kinds).length === 12;
   const RULES = { on: true, reserve: 3, job: true, kinds: { gym: true, home: true, asset: true } };
   const comfortCases = [
     ['×8 без покупки', { speed: 8 }, (r) => r.speed === 1 && !r.bar],
