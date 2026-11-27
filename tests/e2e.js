@@ -146,8 +146,8 @@ const ok = (name, cond, extra) => { console.log((cond ? 'PASS ' : 'FAIL ') + nam
   ok('переезд в хостел', (await st(p)).home === 1 && (await st(p)).money === 0);
   await set(p, { money: 99999 });
   ok('значок на вкладке считает доступные покупки', Number(await p.textContent('#shopBadge')) >= 3, await p.textContent('#shopBadge'));
-  const groups = await p.evaluate(() => Array.from(document.querySelectorAll('#shop > h3.sub')).map((h) => h.querySelector('.fold-t').textContent + ':' + Array.from(h.nextElementSibling.querySelectorAll('li')).map((li) => li.dataset.kind).join(',')).join(' | '));
-  ok('покупки разложены по разделам в нужном порядке', groups === 'Бонусы · 0 из 8:boost,ad-star,ad-sale | Жизнь:job,gym,home | Капитал:asset | Слот:reel,up-mult,up-star,up-insure,up-coach,up-mint,up-sick', groups);
+  const groups = await p.evaluate(() => Array.from(document.querySelectorAll('#shop > h3.sub')).map((h) => h.querySelector('.sec-t').textContent + ':' + Array.from(h.nextElementSibling.querySelectorAll('li')).map((li) => li.dataset.kind || li.id).join(',')).join(' | '));
+  ok('покупки разложены по сферам жизни в нужном порядке', groups === 'Бонусы · 0 из 8:boost,ad-star,ad-sale | Бизнес:job | Здоровье:gym,up-sick | Связи:netNote | Жильё:home | Капитал:asset,up-insure,up-mint | Слот:reel,up-mult,up-star,up-coach', groups);
   /* пара монет платит пассивный доход за 6 месяцев: работа до .387, учёба .516, здоровье .613, связи .677, шанс .774, монета .871 */
   await fix(p, { money: 100, assets: 1, deck: Object.assign({}, D0, { coin: 3 }) });
   const c0 = await p.evaluate(() => { const s = window.z2m.state(); return { money: s.money, sal: Core.salary(s), pas: Core.passive(s) }; });
@@ -652,7 +652,7 @@ const ok = (name, cond, extra) => { console.log((cond ? 'PASS ' : 'FAIL ') + nam
   await p.waitForTimeout(450); await p.click('#scOpts [data-sc="base"]'); await p.waitForTimeout(200);
   await p.evaluate(() => { if (document.getElementById('autoBtn').getAttribute('aria-pressed') === 'true') document.getElementById('autoBtn').click(); });
   const boxes = () => p.evaluate(() => ['.stage', '.scene-wrap', '.hud', '.slot', '.desk', '.tabs', '.ctrl', '#spinBtn', '#money', '.chips', '.focus', '#reels', '#storeBtn']
-    .concat(Array.from(document.querySelectorAll('#shop li')).map((li) => `#shop li[data-kind="${li.dataset.kind}"]`))
+    .concat(Array.from(document.querySelectorAll('#shop li[data-kind]')).map((li) => `#shop li[data-kind="${li.dataset.kind}"]`))
     .map((q) => { const r = document.querySelector(q).getBoundingClientRect(); return [q, Math.round(r.x), Math.round(r.y), Math.round(r.width), Math.round(r.height)].join(':'); }).join('|'));
   await p.waitForTimeout(400);
   const bx0 = await boxes(), col0 = await p.evaluate(() => getComputedStyle(document.querySelector('.stage')).borderTopColor);
@@ -923,7 +923,7 @@ const ok = (name, cond, extra) => { console.log((cond ? 'PASS ' : 'FAIL ') + nam
   ok('лимит исчерпан: золотой вариант выключен с той же причиной, обычный и отказ доступны', await p.locator('#forkG').isVisible() && await p.locator('#forkG').isDisabled() && /Лимит бонусов на эту жизнь/.test(await p.textContent('#forkG')) && await p.locator('#forkA').isEnabled() && await p.locator('#forkB').isEnabled());
   await p.click('#forkA');
   ok('обычный вариант при исчерпанном лимите применяется как всегда', (await st(p)).fork === null && (await st(p)).ads === 8 && (await st(p)).flags.gold === 0);
-  ok('нет мигания и напоминалок: бонусы не считаются на значке вкладки', await p.evaluate(() => { const b = document.getElementById('shopBadge'); const n = Array.from(document.querySelectorAll('#shop li')).filter((li) => !['boost', 'ad-star', 'ad-sale'].includes(li.dataset.kind) && !li.querySelector('.btn-buy').disabled).length; return Number(b.textContent) === n; }));
+  ok('нет мигания и напоминалок: бонусы не считаются на значке вкладки', await p.evaluate(() => { const b = document.getElementById('shopBadge'); const n = Array.from(document.querySelectorAll('#shop li[data-kind]')).filter((li) => !['boost', 'ad-star', 'ad-sale'].includes(li.dataset.kind) && !li.querySelector('.btn-buy').disabled).length; return Number(b.textContent) === n; }));
   /* проигрыш: на экране ни одного бонуса; новая жизнь: счётчик с нуля */
   await p.evaluate(() => { const t = window.z2m.state(); t.fork = null; t.money = 1000; t.peak = 1000; t.ads = 7; t.month = 47 * 12 - 1; window.z2m.skip(1); });
   await p.waitForTimeout(300);
@@ -986,68 +986,54 @@ const ok = (name, cond, extra) => { console.log((cond ? 'PASS ' : 'FAIL ') + nam
   ok('без покупки бонусы идут через ролик, с покупкой без него, подписи честные', ra.adShown && ra.adShown2 && !rb.adShown && !rb.adShown2 && /за рекламу/.test(ra.label) && /без рекламы/.test(rb.label) && /Смотреть/.test(ra.bl) && /Забрать/.test(rb.bl), JSON.stringify({ a: [ra.label, ra.bl, ra.adShown, ra.adShown2], b: [rb.label, rb.bl, rb.adShown, rb.adShown2] }));
   ok('«Без рекламы» не меняет шансы и суммы: золотой вариант и «Удачный год» дают то же самое', ra.afterFork === rb.afterFork && ra.afterBoost === rb.afterBoost && JSON.parse(rb.afterBoost).boost === 5, ra.afterFork === rb.afterFork ? 'год различается' : 'развилка различается');
 
-  /* 18. Разделы «Покупок» сворачиваются, в заголовке счётчик того, что можно купить сейчас */
+  /* 18. Разделы «Покупок» по сферам жизни: всегда открыты, у заголовка иконка и счётчик того, что можно купить сейчас */
   {
     p = await mk();
     await p.evaluate(() => { if (document.getElementById('autoBtn').getAttribute('aria-pressed') === 'true') document.getElementById('autoBtn').click(); });
     await p.click('#tabBtn-shop');
-    const fold = (g) => p.locator(`.fold[data-grp="${g}"]`);
-    const exp = (g) => fold(g).getAttribute('aria-expanded');
+    const head = (g) => `#shop > h3.sub[data-grp="${g}"]`;
     /* показанное число против строк с подсветкой «можно купить» (бонусы за рекламу на значке не считаются) */
     const counts = () => p.evaluate(() => {
       const o = { badge: Number(document.getElementById('shopBadge').textContent), sum: 0, ok: true };
-      document.querySelectorAll('#shop .fold').forEach((b) => {
-        const n = b.querySelector('.fold-n'), ul = document.getElementById(b.getAttribute('aria-controls'));
+      document.querySelectorAll('#shop > h3.sub').forEach((h) => {
+        const n = h.querySelector('.sec-n'), ul = h.nextElementSibling;
         const shown = n.dataset.empty === '1' ? 0 : Number(n.textContent);
-        const real = Array.from(ul.querySelectorAll('li')).filter((li) => !['boost', 'ad-star', 'ad-sale'].includes(li.dataset.kind) && li.classList.contains('can')).length;
-        o[b.dataset.grp] = shown; o.sum += shown;
+        const real = Array.from(ul.querySelectorAll('li[data-kind]')).filter((li) => !['boost', 'ad-star', 'ad-sale'].includes(li.dataset.kind) && li.classList.contains('can')).length;
+        o[h.dataset.grp] = shown; o.sum += shown;
         if (shown !== real || (shown === 0) !== (n.dataset.empty === '1' && n.textContent === '')) o.ok = false;
       });
       return o;
     });
-    const heads = ['ads', 'life', 'capital', 'slot'];
-    const ex0 = await Promise.all(heads.map(exp));
-    ok('разделы «Покупок»: по умолчанию все развёрнуты, заголовки — кнопки со ссылкой на свой список', ex0.every((v) => v === 'true') && (await meta(p)).fold.length === 0 && await p.evaluate(() => Array.from(document.querySelectorAll('#shop .fold')).every((b) => b.tagName === 'BUTTON' && document.getElementById(b.getAttribute('aria-controls')).tagName === 'UL')), JSON.stringify(ex0));
+    const secs = await p.evaluate(() => Array.from(document.querySelectorAll('#shop > h3.sub')).map((h) => ({
+      g: h.dataset.grp, btn: !!h.querySelector('button'), img: (h.querySelector('img') || {}).src || '', open: !!h.nextElementSibling.offsetParent && !h.nextElementSibling.hidden,
+    })));
+    const imgs = secs.map((x) => x.img);
+    ok('разделы «Покупок»: семь сфер по порядку, все открыты, заголовок не кнопка, у каждого своя иконка', secs.map((x) => x.g).join(',') === 'ads,job,health,network,home,capital,slot' && secs.every((x) => !x.btn && x.open && x.img.startsWith('data:image/svg')) && new Set(imgs).size === imgs.length && !('fold' in (await meta(p))) && (await p.locator('#shop .fold').count()) === 0, JSON.stringify(secs.map((x) => [x.g, x.btn, x.open, x.img.length])));
+    const net = await p.evaluate(() => ({ t: document.querySelector('#netNote h3').textContent, d: document.querySelector('#netNote p').textContent, n: window.z2m.state().network, btn: document.querySelectorAll('#netNote button').length, c: [Core.NET_PCT, Core.NET_CAP, Core.LUCK_CAP] }));
+    ok('«Связи»: строка-пояснение с числом связей и числами из Core, кнопки нет', net.t === `Связи: ${net.n}` && net.d.includes(`+${String(net.c[0]).replace('.', ',')}% к доходу`) && net.d.includes(`до ${net.c[1]} связей`) && net.d.includes(`до ${net.c[2]}%`) && net.btn === 0, JSON.stringify(net));
     await set(p, { money: 0 });
     const c0 = await counts();
     await set(p, { money: 99999 });
     const c1 = await counts();
-    ok('счётчик раздела равен числу доступных строк, сумма сходится со значком вкладки, ноль не показан', c0.ok && c1.ok && c0.sum === 0 && c0.badge === 0 && c1.sum === c1.badge && c1.capital === 1 && c1.slot >= 1 && c1.ads === 0, JSON.stringify({ c0, c1 }));
+    ok('счётчик раздела равен числу доступных строк, сумма разделов равна значку вкладки, ноль не показан', c0.ok && c1.ok && c0.sum === 0 && c0.badge === 0 && c1.sum === c1.badge && c1.capital >= 1 && c1.slot >= 1 && c1.ads === 0 && c1.network === 0, JSON.stringify({ c0, c1 }));
     /* высота заголовка и место текста при счётчике 0, 1 и 10 (10 подставлен вручную: строк в разделе меньше) */
-    const geo = () => p.evaluate(() => { const b = document.querySelector('.fold[data-grp="capital"]'), t = b.querySelector('.fold-t').getBoundingClientRect(), h = b.parentElement.getBoundingClientRect(); return [h.height, t.top - h.top, t.left - h.left, b.getBoundingClientRect().height].map((v) => Math.round(v * 10) / 10).join(','); });
+    const geo = () => p.evaluate((q) => { const h = document.querySelector(q), t = h.querySelector('.sec-t').getBoundingClientRect(), r = h.getBoundingClientRect(); return [r.height, t.top - r.top, t.left - r.left].map((v) => Math.round(v * 10) / 10).join(','); }, head('capital'));
     await set(p, { money: 0 }); const g0 = await geo();
     await set(p, { money: 99999 }); const g1 = await geo();
-    const g10 = await p.evaluate(() => { const n = document.querySelector('.fold[data-grp="capital"] .fold-n'); n.textContent = '10'; n.dataset.empty = '0'; return 0; }).then(geo);
+    const g10 = await p.evaluate((q) => { const n = document.querySelector(q + ' .sec-n'); n.textContent = '10'; n.dataset.empty = '0'; return 0; }, head('capital')).then(() => geo());
     await p.evaluate(() => window.z2m.refresh());
-    ok('заголовок раздела не меняет высоту и место текста при счётчике 0, 1 и 10, зона нажатия не ниже 44 px', g0 === g1 && g1 === g10 && Number(g0.split(',')[3]) >= 44, [g0, g1, g10].join(' | '));
-    await fold('life').click();
-    const lifeHidden = await p.evaluate(() => ['job', 'gym', 'home'].every((k) => !document.querySelector(`li[data-kind="${k}"]`).offsetParent));
-    ok('нажатие сворачивает раздел: строки спрятаны, aria-expanded="false", остальные разделы на месте', (await exp('life')) === 'false' && lifeHidden && await p.locator('li[data-kind="asset"]').isVisible() && JSON.stringify((await meta(p)).fold) === '["life"]');
-    await set(p, { money: 0 }); const f0 = await counts();
-    await set(p, { money: 99999, skill: 999 }); const f1 = await counts();
-    ok('счётчик свёрнутого раздела продолжает обновляться', f0.life === 0 && f1.life >= 2 && f1.ok && f1.sum === f1.badge, JSON.stringify({ f0, f1 }));
-    await fold('capital').focus(); await p.keyboard.press('Enter');
-    const kOff = await exp('capital');
-    await p.keyboard.press('Space');
-    ok('с клавиатуры: Enter сворачивает, пробел разворачивает', kOff === 'false' && (await exp('capital')) === 'true' && await p.locator('li[data-kind="asset"]').isVisible());
-    await fold('slot').click();
-    await p.reload(); await enter(p);
-    await p.click('#tabBtn-shop');
-    ok('свёрнутое переживает перезагрузку', (await exp('life')) === 'false' && (await exp('slot')) === 'false' && (await exp('ads')) === 'true' && !(await p.locator('li[data-kind="reel"]').isVisible()) && JSON.stringify((await meta(p)).fold) === '["life","slot"]');
-    await p.evaluate(() => { const t = window.z2m.state(); t.fork = null; t.traitOptions = null; t.money = 1000; t.peak = 1000; t.month = 47 * 12 - 1; window.z2m.skip(1); });
-    await p.waitForTimeout(300); await p.waitForTimeout(450); await p.click('#modalBtn');
-    ok('свёрнутое переживает новую жизнь', (await st(p)).life === 2 && JSON.stringify((await meta(p)).fold) === '["life","slot"]' && (await exp('life')) === 'false' && (await exp('slot')) === 'false');
+    ok('заголовок раздела не меняет высоту и место текста при счётчике 0, 1 и 10, высота не больше прежних 44 px', g0 === g1 && g1 === g10 && Number(g0.split(',')[0]) <= 44, [g0, g1, g10].join(' | '));
     await p.close();
 
-    /* автопокупка покупает из свёрнутого раздела */
+    /* старое сохранение со свёрнутыми разделами: всё открыто, M.fold убран, автопокупка работает как раньше */
     const AB = { on: true, reserve: 3, job: false, kinds: { gym: false, home: true, asset: false, reel: false } };
-    const q = await mk(null, 'menu', { content: `if (!sessionStorage.getItem('z2m-f1')) { sessionStorage.setItem('z2m-f1', '1'); localStorage.setItem(${JSON.stringify(KEY)}, ${JSON.stringify(JSON.stringify({ M: { seenHelp: true, auto: false, owned: ['autobuy'], autobuy: AB, fold: ['life', 'nope', 'life'] } }))}); }` });
+    const q = await mk(null, 'menu', { content: `if (!sessionStorage.getItem('z2m-f1')) { sessionStorage.setItem('z2m-f1', '1'); localStorage.setItem(${JSON.stringify(KEY)}, ${JSON.stringify(JSON.stringify({ M: { seenHelp: true, auto: false, owned: ['autobuy'], autobuy: AB, fold: ['life', 'slot'] } }))}); }` });
     await enter(q);
     await q.click('#tabBtn-shop');
-    const qm = await q.evaluate(() => window.z2m.meta().fold);
+    const open = await q.evaluate(() => Array.from(document.querySelectorAll('#shop li')).filter((li) => !li.offsetParent).map((li) => li.dataset.kind || li.id));
     await q.evaluate(() => { const s = window.z2m.state(); Object.assign(s, { money: 99999, peak: 99999, fork: null, traitOptions: null }); window.z2m.autoStep(); });
-    const ab = await q.evaluate(() => ({ home: window.z2m.state().home, last: window.z2m.autoLast(), shut: document.querySelector('.fold[data-grp="life"]').getAttribute('aria-expanded'), hidden: !document.querySelector('li[data-kind="home"]').offsetParent }));
-    ok('автопокупка покупает из свёрнутого раздела, мусор в сохранении отброшен', ab.home >= 1 && ab.last.includes('home') && ab.shut === 'false' && ab.hidden && JSON.stringify(qm) === '["life"]', JSON.stringify({ ab, qm }));
+    const ab = await q.evaluate(() => ({ home: window.z2m.state().home, last: window.z2m.autoLast(), r: window.z2m.refresh(), fold: 'fold' in window.z2m.meta(), saved: JSON.parse(localStorage.getItem('zero-to-millionaire-v2')).M.fold }));
+    ok('старое сохранение с M.fold ["life","slot"]: все разделы открыты, M.fold не хранится, автопокупка покупает', open.length === 0 && !ab.fold && ab.saved === undefined && ab.home >= 1 && ab.last.includes('home'), JSON.stringify({ open, ab }));
     await q.close();
   }
 

@@ -536,28 +536,25 @@ img, svg { display: block; }
 #deck li.on h3 { color: var(--blue); }
 .sub { font-family: var(--display); font-weight: 700; font-size: 13px; margin-top: 16px; padding-top: 12px; border-top: 2px solid var(--paper-2); }
 
-/* Покупки по разделам: заголовок в стиле .sub — кнопка, сворачивает раздел.
-   Зона нажатия 44 px набрана полями кнопки вместо прежних отступов, высота строки та же.
-   Сворачивание мгновенное, без анимации. Счётчик: сколько строк раздела можно купить сейчас, место под него всегда занято */
-.shop-groups .sub { margin: 0; padding: 0; border: 0; line-height: 16px; }
+/* Покупки по сферам жизни: заголовок в стиле .sub с иконкой сферы, разделы всегда открыты.
+   Счётчик: сколько строк раздела можно купить сейчас, место под него всегда занято */
+.shop-groups .sub { display: flex; align-items: center; gap: 8px; height: 44px; margin: 0; padding: 14px 2px 0 0; border-top: 2px solid var(--paper-2); line-height: 16px; }
+.shop-groups .sub:first-child { border-top: 0; }
+.shop-groups .sub > img { flex: none; width: 20px; height: 20px; }
 .shop-groups .shop { padding-top: 0; }
-.shop-groups .shop[hidden] { display: none; }
-.fold { display: flex; align-items: center; gap: 8px; width: 100%; height: 44px; padding: 14px 2px 0 0; border: 0; border-top: 2px solid var(--paper-2); background: none; text-align: left; cursor: pointer; }
-.shop-groups .sub:first-child .fold { border-top: 0; }
-.fold-t { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.fold-n { flex: none; min-width: 22px; height: 18px; padding: 0 6px; border-radius: 999px; background: var(--yellow); color: var(--navy); font-family: var(--body); font-size: 12px; font-weight: 900; line-height: 18px; text-align: center; font-variant-numeric: tabular-nums; }
-.fold-n[data-empty="1"] { visibility: hidden; }
-.fold::after { content: ""; flex: none; margin-left: auto; width: 8px; height: 8px; border-right: 2px solid; border-bottom: 2px solid; transform: translateY(-2px) rotate(45deg); }
-.fold[aria-expanded="false"]::after { transform: rotate(-45deg); }
-/* низкий телефон: заголовки прежней высоты, чтобы первый экран вмещал столько же строк;
-   до 44 px зону добирает невидимый край над пустыми полями соседних строк (кнопки строк лежат выше него) */
+.sec-t { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sec-n { flex: none; min-width: 22px; height: 18px; padding: 0 6px; border-radius: 999px; background: var(--yellow); color: var(--navy); font-family: var(--body); font-size: 12px; font-weight: 900; line-height: 18px; text-align: center; font-variant-numeric: tabular-nums; }
+.sec-n[data-empty="1"] { visibility: hidden; }
+/* строка-пояснение без покупки: та же высота, что у строки с кнопкой (кнопка-распорка невидима, без ширины, под текстом);
+   текст занимает и место кнопки */
+.shop li.shop-note { background: var(--paper-2); }
+.shop-note .shop-text { grid-column: 2 / 4; grid-row: 1; }
+.shop-note .shop-act { grid-column: 2; grid-row: 1; width: 0; visibility: hidden; overflow: hidden; }
+/* низкий телефон: заголовки прежней высоты, чтобы первый экран вмещал столько же строк */
 @media (max-height: 700px) and (max-width: 919px) {
-  .shop-groups .sub { font-size: 12px; line-height: 14px; }
-  .shop-groups .sub:first-child { margin-top: -4px; }
-  .fold { position: relative; height: 29px; padding-top: 7px; }
-  .shop-groups .sub:first-child .fold { height: 33px; padding-top: 4px; }
-  .fold::before { content: ""; position: absolute; left: 0; right: 0; top: -8px; bottom: -9px; }
-  .shop-groups .sub:first-child .fold::before { top: 0; bottom: -11px; }
+  .shop-groups .sub { font-size: 12px; line-height: 14px; height: 29px; padding-top: 7px; }
+  .shop-groups .sub:first-child { margin-top: -4px; height: 33px; padding-top: 4px; }
+  .shop-groups .sub > img { width: 16px; height: 16px; }
 }
 
 /* Цели и черта */
@@ -1062,31 +1059,41 @@ html[data-theme="dusk"] .screen { background: radial-gradient(circle at 50% 18%,
         <button class="link-btn" id="autoEdit" type="button">Настроить</button>
       </div>
       <div class="shop-groups" id="shop">
-      <h3 class="sub"><button class="fold" type="button" aria-expanded="true" aria-controls="grp-ads" data-grp="ads"><span class="fold-t" id="adsHead">Бонусы</span><span class="fold-n" data-empty="1"></span></button></h3>
+      <h3 class="sub" data-grp="ads"><img alt=""><span class="sec-t" id="adsHead">Бонусы</span><span class="sec-n" data-empty="1"></span></h3>
       <ul class="shop" id="grp-ads">
         <li data-kind="boost" class="gold"><img alt=""><div class="shop-text"><h3></h3><p></p></div><div class="shop-act"><button class="btn btn-buy" type="button"><b></b><span></span></button></div></li>
         <li data-kind="ad-star" class="gold"><img alt=""><div class="shop-text"><h3></h3><p></p></div><div class="shop-act"><button class="btn btn-buy" type="button"><b></b><span></span></button></div></li>
         <li data-kind="ad-sale" class="gold"><img alt=""><div class="shop-text"><h3></h3><p></p></div><div class="shop-act"><button class="btn btn-buy" type="button"><b></b><span></span></button></div></li>
       </ul>
-      <h3 class="sub"><button class="fold" type="button" aria-expanded="true" aria-controls="grp-life" data-grp="life"><span class="fold-t">Жизнь</span><span class="fold-n" data-empty="1"></span></button></h3>
-      <ul class="shop" id="grp-life">
+      <h3 class="sub" data-grp="job"><img alt=""><span class="sec-t">Бизнес</span><span class="sec-n" data-empty="1"></span></h3>
+      <ul class="shop" id="grp-job">
         <li data-kind="job"><img alt=""><div class="shop-text"><h3></h3><p></p></div><div class="shop-act"><button class="btn btn-buy" type="button"><b></b><span></span></button></div></li>
+      </ul>
+      <h3 class="sub" data-grp="health"><img alt=""><span class="sec-t">Здоровье</span><span class="sec-n" data-empty="1"></span></h3>
+      <ul class="shop" id="grp-health">
         <li data-kind="gym"><img alt=""><div class="shop-text"><h3></h3><p></p></div><div class="shop-act"><button class="btn btn-buy" type="button"><b></b><span></span></button></div></li>
+        <li data-kind="up-sick"><img alt=""><div class="shop-text"><h3></h3><p></p></div><div class="shop-act"><button class="btn btn-buy" type="button"><b></b><span></span></button></div></li>
+      </ul>
+      <h3 class="sub" data-grp="network"><img alt=""><span class="sec-t">Связи</span><span class="sec-n" data-empty="1"></span></h3>
+      <ul class="shop" id="grp-network">
+        <li class="shop-note" id="netNote"><img alt=""><div class="shop-text"><h3></h3><p></p></div><div class="shop-act" aria-hidden="true"><span class="btn btn-buy"><b>&nbsp;</b><span>&nbsp;</span></span></div></li>
+      </ul>
+      <h3 class="sub" data-grp="home"><img alt=""><span class="sec-t">Жильё</span><span class="sec-n" data-empty="1"></span></h3>
+      <ul class="shop" id="grp-home">
         <li data-kind="home"><img alt=""><div class="shop-text"><h3></h3><p></p></div><div class="shop-act"><button class="btn btn-buy" type="button"><b></b><span></span></button></div></li>
       </ul>
-      <h3 class="sub"><button class="fold" type="button" aria-expanded="true" aria-controls="grp-capital" data-grp="capital"><span class="fold-t">Капитал</span><span class="fold-n" data-empty="1"></span></button></h3>
+      <h3 class="sub" data-grp="capital"><img alt=""><span class="sec-t">Капитал</span><span class="sec-n" data-empty="1"></span></h3>
       <ul class="shop" id="grp-capital">
         <li data-kind="asset"><img alt=""><div class="shop-text"><h3></h3><p></p></div><div class="shop-act"><button class="btn btn-buy" type="button"><b></b><span></span></button></div></li>
+        <li data-kind="up-insure"><img alt=""><div class="shop-text"><h3></h3><p></p></div><div class="shop-act"><button class="btn btn-buy" type="button"><b></b><span></span></button></div></li>
+        <li data-kind="up-mint"><img alt=""><div class="shop-text"><h3></h3><p></p></div><div class="shop-act"><button class="btn btn-buy" type="button"><b></b><span></span></button></div></li>
       </ul>
-      <h3 class="sub"><button class="fold" type="button" aria-expanded="true" aria-controls="grp-slot" data-grp="slot"><span class="fold-t">Слот</span><span class="fold-n" data-empty="1"></span></button></h3>
+      <h3 class="sub" data-grp="slot"><img alt=""><span class="sec-t">Слот</span><span class="sec-n" data-empty="1"></span></h3>
       <ul class="shop" id="grp-slot">
         <li data-kind="reel"><img alt=""><div class="shop-text"><h3></h3><p></p></div><div class="shop-act"><button class="btn btn-buy" type="button"><b></b><span></span></button></div></li>
         <li data-kind="up-mult"><img alt=""><div class="shop-text"><h3></h3><p></p></div><div class="shop-act"><button class="btn btn-buy" type="button"><b></b><span></span></button></div></li>
         <li data-kind="up-star"><img alt=""><div class="shop-text"><h3></h3><p></p></div><div class="shop-act"><button class="btn btn-buy" type="button"><b></b><span></span></button></div></li>
-        <li data-kind="up-insure"><img alt=""><div class="shop-text"><h3></h3><p></p></div><div class="shop-act"><button class="btn btn-buy" type="button"><b></b><span></span></button></div></li>
         <li data-kind="up-coach"><img alt=""><div class="shop-text"><h3></h3><p></p></div><div class="shop-act"><button class="btn btn-buy" type="button"><b></b><span></span></button></div></li>
-        <li data-kind="up-mint"><img alt=""><div class="shop-text"><h3></h3><p></p></div><div class="shop-act"><button class="btn btn-buy" type="button"><b></b><span></span></button></div></li>
-        <li data-kind="up-sick"><img alt=""><div class="shop-text"><h3></h3><p></p></div><div class="shop-act"><button class="btn btn-buy" type="button"><b></b><span></span></button></div></li>
       </ul>
       </div>
     </div>
@@ -3362,7 +3369,7 @@ const Art = (() => {
     },
   };
 
-  const freshMeta = () => ({ auto: true, speed: 1, sound: false, best: null, log: [], seenHelp: false, tab: 'shop', goals: [], pts: 0, perks: {}, owned: [], look: C.normLook(null, []), autobuy: C.normAuto(null), fold: [] });
+  const freshMeta = () => ({ auto: true, speed: 1, sound: false, best: null, log: [], seenHelp: false, tab: 'shop', goals: [], pts: 0, perks: {}, owned: [], look: C.normLook(null, []), autobuy: C.normAuto(null) });
   /* Случайность только для вида (пролетающие символы, монеты, конфетти): своя, не Math.random.
      Так скорость и анимации не меняют, какие случайные числа достаются самой игре: ×1 и ×8 дают одну жизнь. */
   const visRand = Math.random;
@@ -4189,24 +4196,20 @@ const Art = (() => {
   const AD_ROWS = ['boost', 'ad-star', 'ad-sale'];
   const rowOf = (li) => ({ li, act: li.querySelector('.shop-act'), h: li.querySelector('h3'), p: li.querySelector('p'), b: li.querySelector('.btn-buy'), hint: li.querySelector('small'), max: li.querySelector('.max-btn'), was: false });
   const SHOP_ICON = { boost: 'star', 'ad-star': 'star', 'ad-sale': 'finlit', job: 'work', gym: 'gym', home: 'home', asset: 'asset', reel: 'reel', 'up-mult': 'mult', 'up-star': 'star', 'up-insure': 'finlit', 'up-coach': 'coach', 'up-mint': 'coin', 'up-sick': 'health' };
-  document.querySelectorAll('#shop li').forEach((li) => {
+  document.querySelectorAll('#shop li[data-kind]').forEach((li) => {
     li.querySelector('img').src = ICON[SHOP_ICON[li.dataset.kind]];
     shopRows[li.dataset.kind] = rowOf(li);
   });
-  /* разделы «Покупок» сворачиваются; что свёрнуто, лежит в M.fold */
-  const FOLDS = ['ads', 'life', 'capital', 'slot'];
-  const folds = Array.from(document.querySelectorAll('#shop .fold')).map((b) => {
-    const ul = document.getElementById(b.getAttribute('aria-controls'));
-    return { id: b.dataset.grp, b, ul, n: b.querySelector('.fold-n'), kinds: Array.from(ul.querySelectorAll('li')).map((li) => li.dataset.kind) };
+  /* разделы «Покупок» по сферам жизни, всегда открыты; у заголовка иконка и счётчик того, что можно купить сейчас */
+  const SEC_ICON = { ads: 'star', job: 'work', health: 'health', network: 'network', home: 'home', capital: 'asset', slot: 'reel' };
+  const secs = Array.from(document.querySelectorAll('#shop > h3.sub')).map((h) => {
+    h.querySelector('img').src = ICON[SEC_ICON[h.dataset.grp]];
+    return { n: h.querySelector('.sec-n'), kinds: Array.from(h.nextElementSibling.querySelectorAll('li[data-kind]')).map((li) => li.dataset.kind) };
   });
-  function applyFold() {
-    folds.forEach((f) => { const shut = M.fold.includes(f.id); f.b.setAttribute('aria-expanded', String(!shut)); f.ul.hidden = shut; });
-  }
-  folds.forEach((f) => f.b.addEventListener('click', () => {
-    M.fold = M.fold.includes(f.id) ? M.fold.filter((g) => g !== f.id) : FOLDS.filter((g) => g === f.id || M.fold.includes(g));
-    applyFold();
-    save();
-  }));
+  /* в «Связях» пока нет покупок: строка говорит, что связи дают; числа из Core */
+  const netNote = { h: $('netNote').querySelector('h3'), p: $('netNote').querySelector('p') };
+  $('netNote').querySelector('img').src = ICON.network;
+  netNote.p.textContent = `Каждая: +${nf.format(C.NET_PCT)}% к доходу до ${C.NET_CAP} связей и +1% к удаче в развилках до ${C.LUCK_CAP}%.`;
   document.querySelectorAll('#deck li').forEach((li) => { deckRows[li.dataset.kind] = Object.assign(rowOf(li), { img: li.querySelector('img') }); });
   $('chargeBtn').querySelector('img').src = ICON.star;
   $('ticks').innerHTML = C.MILESTONES.filter((v) => v >= 100000).map((v) => `<i style="left:${v / C.GOAL * 100}%"></i>`).join('');
@@ -4336,11 +4339,13 @@ const Art = (() => {
     badge.dataset.empty = ready === 0 ? '1' : '0';
     badge.textContent = ready || '0';
     /* счётчик раздела: тот же признак, что у значка, поэтому сумма разделов равна значку */
-    folds.forEach((f) => {
+    secs.forEach((f) => {
       const n = f.kinds.filter((k) => !AD_ROWS.includes(k) && !shopRows[k].b.disabled).length;
       const txt = n ? String(n) : '';
       if (f.n.textContent !== txt) { f.n.textContent = txt; f.n.dataset.empty = n ? '0' : '1'; }
     });
+    const netTitle = `Связи: ${nf.format(s.network)}`;
+    if (netNote.h.textContent !== netTitle) netNote.h.textContent = netTitle;
   }
 
   /* Колода: по строке на символ. Основная кнопка кладёт карту (у Счетов убирает), ссылка под ней убирает карту. */
@@ -4901,7 +4906,7 @@ const Art = (() => {
     anims = []; phase = 'idle'; pending = null; pendingCharged = null; wantCharge = false; chargeOpen = false; traitOpen = false; scOpen = false;
     $('chargeLay').hidden = true; $('traitLay').hidden = true; $('scLay').hidden = true; stopAd(); forkOpen = false; $('forkLay').hidden = true;
     store.clear();
-    const keep = { sound: M.sound, seenHelp: true, auto: M.auto, speed: M.speed, owned: M.owned, look: M.look, autobuy: M.autobuy, fold: M.fold };
+    const keep = { sound: M.sound, seenHelp: true, auto: M.auto, speed: M.speed, owned: M.owned, look: M.look, autobuy: M.autobuy };
     S = C.newState(null, 1, null, C.ownedScenarios(M.owned));
     M = Object.assign(freshMeta(), keep);
     hideModal();
@@ -5288,12 +5293,11 @@ const Art = (() => {
     M.owned = C.normOwned(M.owned);
     if (!speeds().includes(M.speed)) M.speed = 1;
     M.autobuy = C.normAuto(M.autobuy);
-    M.fold = Array.isArray(M.fold) ? FOLDS.filter((g) => M.fold.includes(g)) : [];
+    delete M.fold; /* разделы раньше сворачивались, теперь всегда открыты */
     M.look = C.normLook(saved.M.look, M.owned, M.theme); /* до слотов тема лежала в M.theme */
     delete M.theme;
   }
   applyTheme();
-  applyFold();
   /* опыт из прошлых версий был процентом к доходу: теперь это очки, которые можно потратить */
   const oldPts = saved && saved.S && saved.S.v < 6 && typeof saved.S.legacy === 'number' && isFinite(saved.S.legacy) ? Math.max(0, Math.round(saved.S.legacy)) : 0;
   if (saved && validState(C.migrate(saved.S))) {
