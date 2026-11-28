@@ -145,8 +145,9 @@ const Core = (() => {
      on: общий выключатель; reserve: покупать, когда денег не меньше цены × запас; job: брать бесплатное повышение;
      kinds: какие покупки вкладки «Покупки» брать. По умолчанию всё выключено.
      Запас не ниже ×3: с ×1 и ×2 игрок, который ничего не нажимает, выигрывал заметно чаще и раньше бота nofocus
-     (docs/BALANCE-REPORT.md, раздел «Автопокупки»). */
-  const AUTO_KINDS = ['gym', 'home', 'asset', 'reel', 'up:mult', 'up:star', 'up:insure', 'up:coach', 'up:mint', 'up:sick'];
+     (docs/BALANCE-REPORT.md, раздел «Автопокупки»). Клуб и Рекомендации проверены ботами autoidle и autostudy
+     при запасе ×3–×5: побед 0%, как без них (раздел «Связи: Клуб и Рекомендации»). */
+  const AUTO_KINDS = ['gym', 'home', 'asset', 'reel', 'up:mult', 'up:star', 'up:insure', 'up:coach', 'up:mint', 'up:sick', 'up:club', 'up:ref'];
   const AUTO_RESERVES = [3, 4, 5];
   const normAuto = (a) => {
     const src = a && typeof a === 'object' && !Array.isArray(a) ? a : {}, ks = src.kinds && typeof src.kinds === 'object' ? src.kinds : {}, kinds = {};
@@ -211,8 +212,17 @@ const Core = (() => {
     coach: { name: 'Тренер', costs: [25000] },
     mint: { name: 'Монетный двор', costs: [20000] },
     sick: { name: 'Больничный', costs: [5000] },
+    club: { name: 'Клуб', costs: [800, 4000, 15000, 45000] },
+    ref: { name: 'Рекомендации', costs: [6000] },
   };
-  const UP_IDS = Object.keys(UPGRADES);
+  /* UP_IDS — улучшения слота (раздел «Слот»), NET_UP_IDS — покупки раздела «Связи». Покупаются одинаково: act(s, 'up:…') */
+  const NET_UP_IDS = ['club', 'ref'];
+  const UP_IDS = Object.keys(UPGRADES).filter((id) => !NET_UP_IDS.includes(id));
+  /* Клуб: каждый уровень даёт столько связей. Рекомендации: каждая связь снижает порог навыка
+     следующей должности на REF_PCT процента, но не больше чем за REF_CAP связей */
+  const CLUB_NET = 4;
+  const REF_PCT = 0.5;
+  const REF_CAP = 20;
   /* Множитель: значения и их шансы в процентах на каждом уровне. Крутится только в месяц с хорошим событием. */
   const MULT_TABLES = [null, [[1, 80], [2, 15], [3, 5]], [[1, 74], [2, 16], [3, 7], [5, 3]], [[1, 68], [2, 17], [3, 9], [5, 4], [10, 2]]];
   const CHARGE_NEED = [10, 8, 6];
@@ -240,13 +250,13 @@ const Core = (() => {
   function newState(perks, life, rng, scenarios) {
     const P = normPerks(perks), start = PERKS.cash.vals[P.cash];
     const s = {
-      v: 10,
+      v: 11,
       money: start, month: 0, job: 0, skill: 0, health: 100, network: PERKS.ties.vals[P.ties],
       home: 0, assets: 0,
       deck: Object.assign({}, START_DECK, { study: START_DECK.study + P.school, wild: P.joker }),
       bought: { study: 0, health: 0, network: 0, chance: 0, wild: 0 }, billsCut: 0, cut: 0,
       charge: P.star ? CHARGE_NEED[0] : 0, xp: { work: 0, study: 0, health: 0, network: 0 }, reels4: false,
-      up: { mult: 0, star: 0, insure: 0, coach: 0, mint: 0, sick: 0 }, boost: 0, boostAt: 0,
+      up: { mult: 0, star: 0, insure: 0, coach: 0, mint: 0, sick: 0, club: 0, ref: 0 }, boost: 0, boostAt: 0,
       ads: 0, starAt: STAR_FIRST, saleAt: 0, sale: false, trait4: false,
       focus: 'work', fork: null, lastForks: [], ms: 0,
       trait: null, traitOptions: null,
@@ -346,6 +356,8 @@ const Core = (() => {
     if (s && s.v === 9 && s.ads > AD_LIMIT) s.ads = AD_LIMIT;
     /* до v10 не было Монетного двора и Больничного */
     if (s && s.v === 9) { s.v = 10; if (s.up) { s.up.mint = 0; s.up.sick = 0; } }
+    /* до v11 не было Клуба и Рекомендаций */
+    if (s && s.v === 10) { s.v = 11; if (s.up) { s.up.club = 0; s.up.ref = 0; } }
     return s;
   }
 
@@ -770,7 +782,7 @@ const Core = (() => {
     },
     vacancy: {
       ages: [22, 55],
-      ok: (s) => s.job >= 1 && s.job < JOBS.length - 1 && s.skill < JOBS[s.job + 1].skill,
+      ok: (s) => s.job >= 1 && s.job < JOBS.length - 1 && s.skill < jobNeed(s),
       make(s) {
         const p = (30 + luck(s)) / 100, next = JOBS[s.job + 1];
         return {
@@ -1400,6 +1412,8 @@ const Core = (() => {
   const reelCost = (s) => (s.reels4 ? null : price(s, REEL4_COST));
   const upCost = (s, id) => (UPGRADES[id] && s.up[id] < UPGRADES[id].costs.length ? price(s, UPGRADES[id].costs[s.up[id]]) : null);
   const nextJob = (s) => (s.job + 1 < JOBS.length ? JOBS[s.job + 1] : null);
+  /* Порог навыка должности i (по умолчанию следующей) с учётом Рекомендаций. Единственный источник порога. */
+  const jobNeed = (s, i = s.job + 1) => (JOBS[i] ? Math.ceil(JOBS[i].skill * (1 - REF_PCT / 100 * Math.min(s.network, REF_CAP) * s.up.ref)) : null);
   /* Покупки вкладки «Покупки», на которые действует скидка за рекламу (должность бесплатная, колода в своей вкладке) */
   const onSale = (kind) => kind === 'gym' || kind === 'home' || kind === 'asset' || kind === 'reel' || (typeof kind === 'string' && kind.slice(0, 3) === 'up:');
   function listCost(s, kind) {
@@ -1426,7 +1440,7 @@ const Core = (() => {
     if (s.status !== 'playing' || s.fork || s.traitOptions || s.scOptions) return false;
     if (kind === 'job') {
       const j = nextJob(s);
-      if (!j || s.skill < j.skill) return false;
+      if (!j || s.skill < jobNeed(s)) return false;
       s.job += 1;
       s.deck.work += 1;
       note(s, 'job', { i: s.job });
@@ -1441,7 +1455,7 @@ const Core = (() => {
     else if (kind === 'asset') { s.assets += 1; s.deck.coin += 1; note(s, 'asset', { i: s.assets - 1 }); }
     else if (kind === 'reel') { s.reels4 = true; note(s, 'reel'); }
     else if (kind.slice(0, 4) === 'add:') { const sym = kind.slice(4); s.deck[sym] += 1; s.bought[sym] += 1; }
-    else if (kind.slice(0, 3) === 'up:') { s.up[kind.slice(3)] += 1; s.charge = Math.min(s.charge, chargeMax(s)); }
+    else if (kind.slice(0, 3) === 'up:') { s.up[kind.slice(3)] += 1; s.charge = Math.min(s.charge, chargeMax(s)); if (kind === 'up:club') s.network += CLUB_NET; }
     else if (kind.slice(0, 4) === 'cut:') { const sym = kind.slice(4); s.deck[sym] -= 1; if (sym === 'bill') s.billsCut += 1; else s.cut += 1; }
     return true;
   }
@@ -1561,7 +1575,7 @@ const Core = (() => {
     MILESTONES, PAY, CARD_BASE, CARD_GROW, BILL_REMOVE, SKILL_PCT, NET_PCT, NET_CAP, LUCK_CAP, FORK_IDS, SETS, WILD_COSTS, PERKS, PERK_IDS, WEALTH, BOOST_LEN, BOOST_REST, BOOST_K,
     evaluate, normPerks, perkCost, lifePoints, retire, boostReady, startBoost, TRAITS, TRAIT_IDS, GOALS, CARD_NAME,
     CHARGE_MAX, LEVELED, XP_LEVELS, LEVEL_MULT, REEL4_COST, UPGRADES, UP_IDS, MULT_TABLES, CHARGE_NEED, INSURE_CUT, MINT_BONUS, SICK_CUT, GOLD_LUCK,
-    chargeMax, multTable, multMean, upCost,
+    chargeMax, multTable, multMean, upCost, NET_UP_IDS, CLUB_NET, REF_PCT, REF_CAP, jobNeed,
     migrate, reelCount, level, effect, canCharge, chargedReels, deckSize, addCost, removeCost, pickTrait, forkAllowed,
     newState, age, monthsLeft, weights, odds, healthFactor, incomeMult, baseSalary, salary, luck, passive, assetIncome,
     healthDecay, rollReels, resolve, spin, expected, fork, choose, act, setFocus, check,

@@ -33,7 +33,7 @@
   let M = freshMeta();
 
   function validState(s) {
-    if (!s || s.v !== 10) return false;
+    if (!s || s.v !== 11) return false;
     if (!Array.isArray(s.story) || !s.story.every((e) => e && typeof e === 'object' && typeof e.m === 'number' && isFinite(e.m) && typeof e.k === 'string')) return false;
     const nums = ['money', 'month', 'job', 'skill', 'health', 'network', 'home', 'assets', 'billsCut', 'cut', 'ms', 'life', 'peak', 'earned', 'charge', 'boost', 'boostAt', 'ads', 'starAt', 'saleAt'];
     const num = (v) => typeof v === 'number' && isFinite(v);
@@ -44,6 +44,7 @@
     if (!s.bought || !C.BUYABLE.every((k) => num(s.bought[k]))) return false;
     if (!s.flags || typeof s.flags.debt !== 'boolean' || typeof s.flags.low !== 'boolean' || !num(s.flags.yes) || !num(s.flags.gold)) return false;
     if (!s.up || !C.UP_IDS.every((k) => num(s.up[k]) && s.up[k] >= 0 && s.up[k] <= C.UPGRADES[k].costs.length)) return false;
+    if (!Number.isInteger(s.up.club) || s.up.club < 0 || s.up.club > C.UPGRADES.club.costs.length || (s.up.ref !== 0 && s.up.ref !== 1)) return false;
     if (!Array.isArray(s.lastForks) || !Array.isArray(s.flags.sets)) return false;
     if (!s.perks || !C.PERK_IDS.every((k) => num(s.perks[k]))) return false;
     if (s.trait != null && !C.TRAIT_IDS.includes(s.trait)) return false;
@@ -935,13 +936,13 @@
     const nj = C.nextJob(s);
     if (nj) {
       const after = C.baseSalary(Object.assign({}, s, { job: s.job + 1 }));
-      const ready = s.skill >= nj.skill;
+      const need = C.jobNeed(s), ready = s.skill >= need;
       const from = C.JOBS[s.job].skill;
       setRow(shopRows.job, {
         title: nj.name,
         desc: `Зарплата ${money(C.baseSalary(s))} → ${money(after)}`,
-        verb: ready ? 'Повыситься' : 'Навык', price: ready ? 'бесплатно' : `${s.skill} из ${nj.skill}`,
-        enabled: open && ready, progress: (s.skill - from) / (nj.skill - from), hint: 'растёт от Учёбы',
+        verb: ready ? 'Повыситься' : 'Навык', price: ready ? 'бесплатно' : `${s.skill} из ${need}`,
+        enabled: open && ready, progress: (s.skill - from) / (need - from), hint: 'растёт от Учёбы',
       });
     } else setRow(shopRows.job, { title: 'Вершина карьеры', desc: 'Выше только свой единорог, а он у тебя уже есть.', verb: 'Потолок', price: 'карьеры', done: true, progress: 1 });
 
@@ -1184,7 +1185,7 @@
     sal.title = hf < 1 ? 'Зарплата урезана из-за здоровья' : 'Зарплата в месяц';
     $('stPassive').textContent = short(C.passive(s));
     const nj = C.nextJob(s);
-    $('stSkill').innerHTML = s.skill + (nj ? `<small>/${nj.skill}</small>` : '');
+    $('stSkill').innerHTML = s.skill + (nj ? `<small>/${C.jobNeed(s)}</small>` : '');
     $('stNetwork').textContent = s.network;
     const hp = Math.round(s.health);
     $('stHealth').textContent = hp;
