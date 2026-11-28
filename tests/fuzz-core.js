@@ -3,7 +3,7 @@ const Core = require('../src/core.js');
 function mulberry(seed) { let a = seed >>> 0; return () => { a |= 0; a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 const bad = {};
 const note = (k, d) => { if (!bad[k]) { bad[k] = { n: 0, d }; } bad[k].n += 1; };
-const KINDS = ['job', 'gym', 'home', 'asset', 'reel', 'add:study', 'add:health', 'add:network', 'add:chance', 'add:wild', 'add:work', 'add:coin', 'add:bill', 'cut:study', 'cut:health', 'cut:network', 'cut:chance', 'cut:bill', 'cut:work', 'cut:coin', 'cut:wild', 'up:mult', 'up:star', 'up:insure', 'up:coach', 'up:mint', 'up:sick', 'up:club', 'up:ref', 'up:nope', 'nope', ''];
+const KINDS = ['job', 'gym', 'home', 'asset', 'reel', 'add:study', 'add:health', 'add:network', 'add:chance', 'add:wild', 'add:work', 'add:coin', 'add:bill', 'cut:study', 'cut:health', 'cut:network', 'cut:chance', 'cut:bill', 'cut:work', 'cut:coin', 'cut:wild', 'up:mult', 'up:star', 'up:insure', 'up:coach', 'up:mint', 'up:sick', 'up:club', 'up:ref', 'biz', 'up:nope', 'nope', ''];
 function check(s, where) {
   const fin = (v) => typeof v === 'number' && isFinite(v);
   for (const k of ['money', 'month', 'job', 'skill', 'health', 'network', 'home', 'assets', 'charge', 'boost', 'boostAt', 'ms', 'peak', 'earned', 'ads', 'starAt', 'saleAt']) if (!fin(s[k])) note('не число: ' + k, where);
@@ -29,6 +29,13 @@ function check(s, where) {
     const base = Core.JOBS[s.job + 1].skill, need = Core.jobNeed(s);
     if (need !== Core.jobNeed(s, s.job + 1) || need > base || (!s.up.ref && need !== base) || need < Math.ceil(base * (1 - Core.REF_PCT * Core.REF_CAP / 100))) note('порог должности считает не так', where + ` ${need}/${base}`);
     if (s.status === 'playing' && !s.fork && !s.traitOptions && !s.scOptions) { const t = JSON.parse(JSON.stringify(s)); if (Core.act(t, 'job') !== (s.skill >= need)) note('повышение не по порогу jobNeed', where + ` ${s.skill}/${need}`); }
+  }
+  /* Своё дело: ступень в границах, доход неотрицательный, целый и равен формуле; следующая ступень не меньше текущей */
+  if (!Number.isInteger(s.biz) || s.biz < 0 || s.biz > Core.BIZ.length) note('Своё дело вне границ', where + ` ${s.biz}`);
+  else {
+    const inc = Core.bizIncome(s), want = s.biz ? Math.round(Core.BIZ[s.biz - 1].base * (1 + Core.BIZ_JOB_PCT / 100 * s.job) * (1 + Core.NET_PCT / 100 * Math.min(s.network, Core.NET_CAP))) : 0;
+    if (!Number.isInteger(inc) || inc < 0 || inc !== want) note('доход дела не по формуле', where + ` ${inc}/${want}`);
+    if (s.biz < Core.BIZ.length && Core.bizIncome(s, s.biz + 1) < inc) note('следующая ступень дела доходнее не стала', where);
   }
   if (s.status === 'playing') {
     const o = Core.odds(s);
@@ -75,15 +82,26 @@ function autoCheck(s, rules, where) {
   }
   if (JSON.stringify(t) !== JSON.stringify(s)) note('автопокупки не равны тем же ручным покупкам', where);
 }
-/* миграция v10 → v11: сохранение без Клуба и Рекомендаций получает их нулевыми, остальное не меняется */
+/* миграция v10 → v11 (и дальше до текущей): сохранение без Клуба и Рекомендаций получает их нулевыми, остальное не меняется */
 {
   const s = Core.newState(), old = JSON.parse(JSON.stringify(s));
-  old.v = 10; delete old.up.club; delete old.up.ref;
+  old.v = 10; delete old.up.club; delete old.up.ref; delete old.biz;
   const m = Core.migrate(old);
-  if (m.v !== 11 || m.up.club !== 0 || m.up.ref !== 0 || JSON.stringify(m) !== JSON.stringify(s)) note('миграция v10 → v11', JSON.stringify(m.up));
+  if (m.v !== 12 || m.up.club !== 0 || m.up.ref !== 0 || JSON.stringify(Object.assign({}, s, m)) !== JSON.stringify(s)) note('миграция v10 → v11', JSON.stringify(m.up));
   const f = Core.newState(); f.money = 1e6;
   for (let i = 0; i < 4; i++) if (!Core.act(f, 'up:club')) note('Клуб не покупается', String(i));
   if (Core.act(f, 'up:club') || f.network !== Core.CLUB_NET * 4) note('Клуб: уровней или связей не столько', `${f.up.club}/${f.network}`);
+}
+/* миграция v11 → v12: сохранение без Своего дела получает его нулевым, остальное не меняется; ступени покупаются по порядку до последней */
+{
+  const s = Core.newState(), old = JSON.parse(JSON.stringify(s));
+  old.v = 11; delete old.biz;
+  const m = Core.migrate(old);
+  if (m.v !== 12 || m.biz !== 0 || JSON.stringify(Object.assign({}, s, m)) !== JSON.stringify(s) || Object.keys(m).length !== Object.keys(s).length) note('миграция v11 → v12', JSON.stringify({ v: m.v, biz: m.biz }));
+  const f = Core.newState(); f.money = 1e6;
+  for (let i = 0; i < Core.BIZ.length; i++) if (!Core.act(f, 'biz')) note('дело не покупается', String(i));
+  if (Core.act(f, 'biz') || f.biz !== Core.BIZ.length || Core.costOf(f, 'biz') !== null) note('дело: ступеней не столько', String(f.biz));
+  if (f.money !== 1e6 - Core.BIZ.reduce((a, b) => a + b.cost, 0)) note('дело: цены списаны не так', String(f.money));
 }
 let scLives = 0;
 let lives = 0, steps = 0, forks = 0, golds = 0, won = 0, lost = 0, retired = 0, maxMoney = 0;
@@ -128,7 +146,12 @@ for (let i = 0; i < N; i++) {
         continue;
       }
       const acts = style === 3 ? 0 : style === 1 ? 6 : Math.floor(rng() * 4);
-      for (let a = 0; a < acts; a++) { Core.act(s, KINDS[Math.floor(rng() * KINDS.length)]); }
+      for (let a = 0; a < acts; a++) {
+        const kind = KINDS[Math.floor(rng() * KINDS.length)], m0 = s.money, b0 = s.biz, c = Core.costOf(s, kind);
+        const done = Core.act(s, kind);
+        if (kind === 'biz' && done && (m0 < c || s.money !== m0 - c || s.money < 0 || s.biz !== b0 + 1)) note('покупка дела не так', `${m0}-${c}->${s.money}`);
+        if (kind === 'biz' && !done && s.biz !== b0) note('дело изменилось без покупки', String(b0));
+      }
       if (style === 2 && rng() < 0.3) s.money -= Math.round(rng() * 5000);
       /* богатые жизни: так проверяются поздние состояния, все улучшения и миллионы */
       if (process.argv.includes('--rich') && rng() < 0.05) { s.money += Math.round(rng() * 400000); s.skill += Math.floor(rng() * 40); }
@@ -142,7 +165,9 @@ for (let i = 0; i < N; i++) {
       if (rng() < 0.01) s.ads = Core.AD_LIMIT - 1;
       if (s.wonAt != null && rng() < 0.01) { Core.retire(s); retired++; check(s, 'пенсия'); continue; }
       const charged = Core.canCharge(s) && rng() < 0.5 ? ['work', 'study', 'health', 'network', 'chance'][Math.floor(rng() * 5)] : null;
+      const bizWant = Math.round(Core.bizIncome(s) * (s.boost > 0 ? Core.BOOST_K : 1));
       const res = Core.spin(s, rng, rng() < 0.15 ? { auto: true } : charged ? { charged } : null);
+      if (res && res.biz !== bizWant) note('доход дела в месяце не равен bizIncome', `${res.biz}/${bizWant}`);
       if (!res && !(charged === 'chance')) note('спин не сработал', 'месяц ' + s.month);
       if (!res && charged === 'chance') Core.spin(s, rng);
       if (res && /undefined|NaN/.test(JSON.stringify(res))) note('плохой итог спина', JSON.stringify(res).slice(0, 120));
