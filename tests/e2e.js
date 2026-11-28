@@ -146,6 +146,15 @@ const ok = (name, cond, extra) => { console.log((cond ? 'PASS ' : 'FAIL ') + nam
   ok('переезд в хостел', (await st(p)).home === 1 && (await st(p)).money === 0);
   await set(p, { money: 99999 });
   ok('значок на вкладке считает доступные покупки', Number(await p.textContent('#shopBadge')) >= 3, await p.textContent('#shopBadge'));
+  /* Рекомендации снижают порог: строка должности и счётчик навыка берут его из Core.jobNeed, состояние потом возвращается */
+  const jr = await p.evaluate(() => {
+    const s = window.z2m.state(), keep = { job: s.job, skill: s.skill, network: s.network, ref: s.up.ref };
+    Object.assign(s, { job: 1, skill: 0, network: 20 }); s.up.ref = 1; window.z2m.refresh();
+    const r = { need: Core.jobNeed(s), base: Core.JOBS[2].skill, btn: document.querySelector('li[data-kind="job"] .btn-buy').textContent, st: document.getElementById('stSkill').textContent };
+    Object.assign(s, { job: keep.job, skill: keep.skill, network: keep.network }); s.up.ref = keep.ref; window.z2m.refresh();
+    return r;
+  });
+  ok('с Рекомендациями порог должности в строке и в счётчике навыка — из Core.jobNeed', jr.need < jr.base && jr.btn.includes(`0 из ${jr.need}`) && jr.st === `0/${jr.need}`, JSON.stringify(jr));
   const groups = await p.evaluate(() => Array.from(document.querySelectorAll('#shop > h3.sub')).map((h) => h.querySelector('.fold-t').textContent + ':' + Array.from(h.nextElementSibling.querySelectorAll('li')).map((li) => li.dataset.kind).join(',')).join(' | '));
   ok('покупки разложены по разделам в нужном порядке', groups === 'Бонусы · 0 из 8:boost,ad-star,ad-sale | Жизнь:job,gym,home | Капитал:asset | Слот:reel,up-mult,up-star,up-insure,up-coach,up-mint,up-sick', groups);
   /* пара монет платит пассивный доход за 6 месяцев: работа до .387, учёба .516, здоровье .613, связи .677, шанс .774, монета .871 */

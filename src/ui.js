@@ -940,13 +940,13 @@
     const nj = C.nextJob(s);
     if (nj) {
       const after = C.baseSalary(Object.assign({}, s, { job: s.job + 1 }));
-      const ready = s.skill >= nj.skill;
+      const need = C.jobNeed(s), ready = s.skill >= need;
       const from = C.JOBS[s.job].skill;
       setRow(shopRows.job, {
         title: nj.name,
         desc: `Зарплата ${money(C.baseSalary(s))} → ${money(after)}`,
-        verb: ready ? 'Повыситься' : 'Навык', price: ready ? 'бесплатно' : `${s.skill} из ${nj.skill}`,
-        enabled: open && ready, progress: (s.skill - from) / (nj.skill - from), hint: 'растёт от Учёбы',
+        verb: ready ? 'Повыситься' : 'Навык', price: ready ? 'бесплатно' : `${s.skill} из ${need}`,
+        enabled: open && ready, progress: (s.skill - from) / (need - from), hint: 'растёт от Учёбы',
       });
     } else setRow(shopRows.job, { title: 'Вершина карьеры', desc: 'Выше только свой единорог, а он у тебя уже есть.', verb: 'Потолок', price: 'карьеры', done: true, progress: 1 });
 
@@ -1187,7 +1187,7 @@
     sal.title = hf < 1 ? 'Зарплата урезана из-за здоровья' : 'Зарплата в месяц';
     $('stPassive').textContent = short(C.passive(s));
     const nj = C.nextJob(s);
-    $('stSkill').innerHTML = s.skill + (nj ? `<small>/${nj.skill}</small>` : '');
+    $('stSkill').innerHTML = s.skill + (nj ? `<small>/${C.jobNeed(s)}</small>` : '');
     $('stNetwork').textContent = s.network;
     const hp = Math.round(s.health);
     $('stHealth').textContent = hp;
