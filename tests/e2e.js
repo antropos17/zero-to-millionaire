@@ -156,7 +156,28 @@ const ok = (name, cond, extra) => { console.log((cond ? 'PASS ' : 'FAIL ') + nam
   });
   ok('с Рекомендациями порог должности в строке и в счётчике навыка — из Core.jobNeed', jr.need < jr.base && jr.btn.includes(`0 из ${jr.need}`) && jr.st === `0/${jr.need}`, JSON.stringify(jr));
   const groups = await p.evaluate(() => Array.from(document.querySelectorAll('#shop > h3.sub')).map((h) => h.querySelector('.sec-t').textContent + ':' + Array.from(h.nextElementSibling.querySelectorAll('li')).map((li) => li.dataset.kind || li.id).join(',')).join(' | '));
-  ok('покупки разложены по сферам жизни в нужном порядке', groups === 'Бонусы · 0 из 8:boost,ad-star,ad-sale | Бизнес:job | Здоровье:gym,up-sick | Связи:netNote | Жильё:home | Капитал:asset,up-insure,up-mint | Слот:reel,up-mult,up-star,up-coach', groups);
+  ok('покупки разложены по сферам жизни в нужном порядке', groups === 'Бонусы · 0 из 8:boost,ad-star,ad-sale | Бизнес:job | Здоровье:gym,up-sick | Связи:netNote,up-club,up-ref | Жильё:home | Капитал:asset,up-insure,up-mint | Слот:reel,up-mult,up-star,up-coach', groups);
+  /* Клуб: каждый уровень кнопкой списывает цену из Core и даёт CLUB_NET связей; после четвёртого строка «Куплено» */
+  const keepNet = await p.evaluate(() => { const s = window.z2m.state(); return { network: s.network, money: s.money, job: s.job, skill: s.skill }; });
+  const clubLv = [];
+  for (let i = 0; i < 4; i++) {
+    const c = await p.evaluate(() => Core.costOf(window.z2m.state(), 'up:club'));
+    await set(p, { money: c });
+    const n0 = (await st(p)).network;
+    await btn('up-club').click();
+    const s1 = await st(p);
+    clubLv.push({ c, ok: s1.money === 0 && s1.network === n0 + await p.evaluate(() => Core.CLUB_NET) && s1.up.club === i + 1 });
+  }
+  ok('«Клуб»: каждый из четырёх уровней списывает цену и прибавляет связи', clubLv.every((x) => x.ok) && clubLv.map((x) => x.c).join(',') === '800,4000,15000,45000' && await btn('up-club').isDisabled() && /Куплено/.test(await p.textContent('li[data-kind="up-club"]')) && /уровень 4 из 4/.test(await p.textContent('li[data-kind="up-club"] h3')), JSON.stringify(clubLv));
+  /* Рекомендации: покупка кнопкой снижает порог в строке должности до Core.jobNeed */
+  await set(p, { job: 1, skill: 0, network: 20, money: 6000 });
+  const refBase = await p.evaluate(() => Core.JOBS[2].skill);
+  const jobBefore = await btn('job').textContent();
+  const refWill = await p.textContent('li[data-kind="up-ref"] p');
+  await btn('up-ref').click();
+  const rr = await p.evaluate(() => ({ need: Core.jobNeed(window.z2m.state()), s: window.z2m.state() }));
+  ok('«Рекомендации»: покупка снижает порог в строке должности, в строке видно «было» и «стало»', rr.s.up.ref === 1 && rr.s.money === 0 && rr.need < refBase && jobBefore.includes(`0 из ${refBase}`) && (await btn('job').textContent()).includes(`0 из ${rr.need}`) && refWill.includes(`${rr.need} вместо ${refBase}`) && (await p.textContent('li[data-kind="up-ref"] p')).includes(`${rr.need} вместо ${refBase}`) && await btn('up-ref').isDisabled() && /Куплено/.test(await p.textContent('li[data-kind="up-ref"]')), JSON.stringify({ jobBefore, refWill, need: rr.need }));
+  await p.evaluate((k) => { const s = window.z2m.state(); Object.assign(s, k); s.up.club = 0; s.up.ref = 0; window.z2m.refresh(); }, keepNet);
   /* пара монет платит пассивный доход за 6 месяцев: работа до .387, учёба .516, здоровье .613, связи .677, шанс .774, монета .871 */
   await fix(p, { money: 100, assets: 1, deck: Object.assign({}, D0, { coin: 3 }) });
   const c0 = await p.evaluate(() => { const s = window.z2m.state(); return { money: s.money, sal: Core.salary(s), pas: Core.passive(s) }; });
@@ -742,7 +763,7 @@ const ok = (name, cond, extra) => { console.log((cond ? 'PASS ' : 'FAIL ') + nam
   const am = (await meta(p)).autobuy;
   ok('после покупки: строка автопокупок в «Покупках», по умолчанию всё выключено', await p.locator('#autoBar').isVisible() && /выключены/.test(await p.textContent('#autoBar')) && am.on === false && am.job === false && Object.values(am.kinds).every((v) => v === false));
   await p.click('#autoEdit');
-  ok('окно «Автопокупки» открывается: главный выключатель, запас и одиннадцать правил', await p.locator('#autoLay').isVisible() && (await p.locator('#autoList button').count()) === 11 && (await p.locator('#autoRes button').count()) === 3);
+  ok('окно «Автопокупки» открывается: главный выключатель, запас и тринадцать правил', await p.locator('#autoLay').isVisible() && (await p.locator('#autoList button').count()) === 13 && (await p.locator('#autoRes button').count()) === 3);
   await p.evaluate(() => { if (document.getElementById('autoBtn').getAttribute('aria-pressed') !== 'true') document.getElementById('autoBtn').click(); });
   const mOpen = (await st(p)).month; await p.waitForTimeout(1500);
   ok('пока окно открыто, месяц стоит', (await st(p)).month === mOpen);
@@ -827,7 +848,7 @@ const ok = (name, cond, extra) => { console.log((cond ? 'PASS ' : 'FAIL ') + nam
   ok(`×1 и ×8 при одной очереди случайностей: ${N8} месяцев совпадают до поля`, diff === -1 && slow.trail.length === N8 && quick.trail.length === N8, diff === -1 ? `развилок: ${slow.forks}` : `расходятся с месяца ${diff + 1}`);
   ok('на ×8 развилки открываются так же', quick.forks === slow.forks && quick.forks > 0, `развилок ${quick.forks} и ${slow.forks}`);
 
-  const NA = 120, ALL_AUTO = { on: true, reserve: 3, job: true, kinds: Object.fromEntries(['gym', 'home', 'asset', 'reel', 'up:mult', 'up:star', 'up:insure', 'up:coach', 'up:mint', 'up:sick'].map((k) => [k, true])) };
+  const NA = 120, ALL_AUTO = { on: true, reserve: 3, job: true, kinds: Object.fromEntries(['gym', 'home', 'asset', 'reel', 'up:mult', 'up:star', 'up:insure', 'up:coach', 'up:mint', 'up:sick', 'up:club', 'up:ref'].map((k) => [k, true])) };
   const bought = [];
   const auto = await runLife({ seenHelp: true, auto: false, speed: 8, owned: ['speed8', 'autobuy'], autobuy: ALL_AUTO }, NA, async (q, i) => { bought[i] = await q.evaluate(() => window.z2m.autoLast()); });
   const hand = await runLife({ seenHelp: true, auto: false, speed: 8, owned: ['speed8'] }, NA, async (q, i) => {
@@ -835,7 +856,18 @@ const ok = (name, cond, extra) => { console.log((cond ? 'PASS ' : 'FAIL ') + nam
   });
   const nb = bought.flat();
   const ad = auto.trail.findIndex((x, i) => x !== hand.trail[i]);
-  ok(`автопокупки равны ручным нажатиям тех же покупок в те же месяцы: ${NA} месяцев совпадают до поля`, ad === -1 && auto.trail.length === hand.trail.length && nb.length > 5, ad === -1 ? `автопокупок ${nb.length}: ${[...new Set(nb)].join(', ')}` : `расходятся с месяца ${ad + 1}`);
+  ok(`автопокупки равны ручным нажатиям тех же покупок в те же месяцы: ${NA} месяцев совпадают до поля`, ad === -1 && auto.trail.length === hand.trail.length && nb.length > 5 && nb.includes('up:club'), ad === -1 ? `автопокупок ${nb.length}: ${[...new Set(nb)].join(', ')}` : `расходятся с месяца ${ad + 1}`);
+  /* Клуб и Рекомендации: автопокупка с запасом ×1 даёт то же состояние, что ручные act() тех же покупок по порядку */
+  const nq = await mk();
+  const nu = await nq.evaluate(() => {
+    const a = Core.newState(); a.money = 500000; a.job = 1; a.skill = 0;
+    const b = JSON.parse(JSON.stringify(a));
+    const got = Core.autoBuy(a, { on: true, reserve: 1, job: false, kinds: { 'up:club': true, 'up:ref': true } });
+    got.forEach((g) => Core.act(b, g.kind));
+    return { kinds: got.map((g) => g.kind + g.lvl).join(','), same: JSON.stringify(a) === JSON.stringify(b), club: a.up.club, ref: a.up.ref };
+  });
+  await nq.context().close();
+  ok('автопокупки «Клуба» и «Рекомендаций» равны ручным act()', nu.same && nu.club === 4 && nu.ref === 1, JSON.stringify(nu));
   /* в минус могут увести Счета (их на старте 10), поэтому смотрим только месяцы, где автопокупки что-то купили */
   ok('автопокупки не уводят деньги в минус', auto.trail.every((x, i) => !(bought[i] || []).length || JSON.parse(x).money >= 0) && nb.length > 5);
 
@@ -1024,7 +1056,7 @@ const ok = (name, cond, extra) => { console.log((cond ? 'PASS ' : 'FAIL ') + nam
     const c0 = await counts();
     await set(p, { money: 99999 });
     const c1 = await counts();
-    ok('счётчик раздела равен числу доступных строк, сумма разделов равна значку вкладки, ноль не показан', c0.ok && c1.ok && c0.sum === 0 && c0.badge === 0 && c1.sum === c1.badge && c1.capital >= 1 && c1.slot >= 1 && c1.ads === 0 && c1.network === 0, JSON.stringify({ c0, c1 }));
+    ok('счётчик раздела равен числу доступных строк, сумма разделов равна значку вкладки, ноль не показан', c0.ok && c1.ok && c0.sum === 0 && c0.badge === 0 && c1.sum === c1.badge && c1.capital >= 1 && c1.slot >= 1 && c1.ads === 0 && c1.network === 2, JSON.stringify({ c0, c1 }));
     /* высота заголовка и место текста при счётчике 0, 1 и 10 (10 подставлен вручную: строк в разделе меньше) */
     const geo = () => p.evaluate((q) => { const h = document.querySelector(q), t = h.querySelector('.sec-t').getBoundingClientRect(), r = h.getBoundingClientRect(); return [r.height, t.top - r.top, t.left - r.left].map((v) => Math.round(v * 10) / 10).join(','); }, head('capital'));
     await set(p, { money: 0 }); const g0 = await geo();

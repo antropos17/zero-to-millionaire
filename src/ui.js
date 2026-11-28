@@ -829,6 +829,8 @@
     home: (i) => `Переезд: ${C.HOMES[i].name}`,
     asset: (i) => `Инвестиция: ${C.ASSETS[i].name}`,
     reel: () => 'Четвёртый барабан',
+    'up:club': (l) => `Клуб, уровень ${l}: связи +${C.CLUB_NET}`,
+    'up:ref': () => 'Рекомендации: порог должности ниже',
   };
   const autoText = (b) => (AUTO_LOG[b.kind] ? AUTO_LOG[b.kind](b.lvl)
     : `Улучшение: ${C.UPGRADES[b.kind.slice(3)].name}` + (C.UPGRADES[b.kind.slice(3)].costs.length > 1 ? `, уровень ${b.lvl}` : ''));
@@ -852,7 +854,7 @@
   const shopRows = {}, deckRows = {};
   const AD_ROWS = ['boost', 'ad-star', 'ad-sale'];
   const rowOf = (li) => ({ li, act: li.querySelector('.shop-act'), h: li.querySelector('h3'), p: li.querySelector('p'), b: li.querySelector('.btn-buy'), hint: li.querySelector('small'), max: li.querySelector('.max-btn'), was: false });
-  const SHOP_ICON = { boost: 'star', 'ad-star': 'star', 'ad-sale': 'finlit', job: 'work', gym: 'gym', home: 'home', asset: 'asset', reel: 'reel', 'up-mult': 'mult', 'up-star': 'star', 'up-insure': 'finlit', 'up-coach': 'coach', 'up-mint': 'coin', 'up-sick': 'health' };
+  const SHOP_ICON = { boost: 'star', 'ad-star': 'star', 'ad-sale': 'finlit', job: 'work', gym: 'gym', home: 'home', asset: 'asset', reel: 'reel', 'up-mult': 'mult', 'up-star': 'star', 'up-insure': 'finlit', 'up-coach': 'coach', 'up-mint': 'coin', 'up-sick': 'health', 'up-club': 'network', 'up-ref': 'work' };
   document.querySelectorAll('#shop li[data-kind]').forEach((li) => {
     li.querySelector('img').src = ICON[SHOP_ICON[li.dataset.kind]];
     shopRows[li.dataset.kind] = rowOf(li);
@@ -863,7 +865,7 @@
     h.querySelector('img').src = ICON[SEC_ICON[h.dataset.grp]];
     return { n: h.querySelector('.sec-n'), kinds: Array.from(h.nextElementSibling.querySelectorAll('li[data-kind]')).map((li) => li.dataset.kind) };
   });
-  /* в «Связях» пока нет покупок: строка говорит, что связи дают; числа из Core */
+  /* первая строка «Связей» говорит, что связи дают; числа из Core */
   const netNote = { h: $('netNote').querySelector('h3'), p: $('netNote').querySelector('p') };
   $('netNote').querySelector('img').src = ICON.network;
   netNote.p.textContent = `Каждая: +${nf.format(C.NET_PCT)}% к доходу до ${C.NET_CAP} связей и +1% к удаче в развилках до ${C.LUCK_CAP}%.`;
@@ -982,8 +984,16 @@
         return lvl < max ? `Пара Монет: пассив за ${m(C.PAY.coinPair)} мес. вместо ${C.PAY.coinPair}.` : `Пара Монет: ${m(C.PAY.coinPair)} мес. пассива, тройка ${m(C.PAY.coinTriple)}.`;
       },
       sick: () => 'Болезнь урезает зарплату вдвое меньше.',
+      club: (lvl, max) => (lvl < max ? `Знакомства: +${C.CLUB_NET} ${plural(C.CLUB_NET, 'связь', 'связи', 'связей')} за уровень.` : `Все уровни дали +${C.CLUB_NET * max} связей.`),
+      /* порог следующей должности с Рекомендациями: до покупки — каким станет, после — какой есть */
+      ref: (lvl) => {
+        const nj = C.nextJob(s), pct = `−${nf.format(C.REF_PCT)}% за связь`;
+        if (!nj) return `Порог должности ${pct}.`;
+        const need = C.jobNeed(lvl ? s : Object.assign({}, s, { up: Object.assign({}, s.up, { ref: 1 }) }));
+        return `Порог ${pct}: ${need} вместо ${nj.skill}.`;
+      },
     };
-    C.UP_IDS.forEach((id) => {
+    C.UP_IDS.concat(C.NET_UP_IDS).forEach((id) => {
       const lvl = s.up[id], max = C.UPGRADES[id].costs.length, cost = C.costOf(s, 'up:' + id);
       const title = C.UPGRADES[id].name + (max > 1 && lvl ? `, уровень ${lvl} из ${max}` : '');
       if (cost != null) setRow(shopRows['up-' + id], Object.assign({ title, desc: UP_TEXT[id](lvl, max), verb: lvl ? 'Улучшить' : 'Купить' }, pay(cost)));
@@ -1599,6 +1609,8 @@
     ['up:coach', 'Тренер', 'Один уровень'],
     ['up:mint', 'Монетный двор', 'Один уровень'],
     ['up:sick', 'Больничный', 'Один уровень'],
+    ['up:club', 'Клуб', 'Следующий уровень'],
+    ['up:ref', 'Рекомендации', 'Один уровень'],
   ];
   const ruleOn = (k) => (k === 'job' ? M.autobuy.job : M.autobuy.kinds[k]);
   const ruleCount = () => AUTO_RULES.filter(([k]) => ruleOn(k)).length;
