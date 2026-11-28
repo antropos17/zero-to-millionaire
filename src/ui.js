@@ -25,7 +25,7 @@
     },
   };
 
-  const freshMeta = () => ({ auto: true, speed: 1, sound: false, best: null, log: [], seenHelp: false, tab: 'shop', goals: [], pts: 0, perks: {}, owned: [], look: C.normLook(null, []), autobuy: C.normAuto(null), fold: [] });
+  const freshMeta = () => ({ auto: true, speed: 1, sound: false, best: null, log: [], seenHelp: false, tab: 'shop', goals: [], pts: 0, perks: {}, owned: [], look: C.normLook(null, []), autobuy: C.normAuto(null) });
   /* Случайность только для вида (пролетающие символы, монеты, конфетти): своя, не Math.random.
      Так скорость и анимации не меняют, какие случайные числа достаются самой игре: ×1 и ×8 дают одну жизнь. */
   const visRand = Math.random;
@@ -852,24 +852,20 @@
   const AD_ROWS = ['boost', 'ad-star', 'ad-sale'];
   const rowOf = (li) => ({ li, act: li.querySelector('.shop-act'), h: li.querySelector('h3'), p: li.querySelector('p'), b: li.querySelector('.btn-buy'), hint: li.querySelector('small'), max: li.querySelector('.max-btn'), was: false });
   const SHOP_ICON = { boost: 'star', 'ad-star': 'star', 'ad-sale': 'finlit', job: 'work', gym: 'gym', home: 'home', asset: 'asset', reel: 'reel', 'up-mult': 'mult', 'up-star': 'star', 'up-insure': 'finlit', 'up-coach': 'coach', 'up-mint': 'coin', 'up-sick': 'health' };
-  document.querySelectorAll('#shop li').forEach((li) => {
+  document.querySelectorAll('#shop li[data-kind]').forEach((li) => {
     li.querySelector('img').src = ICON[SHOP_ICON[li.dataset.kind]];
     shopRows[li.dataset.kind] = rowOf(li);
   });
-  /* разделы «Покупок» сворачиваются; что свёрнуто, лежит в M.fold */
-  const FOLDS = ['ads', 'life', 'capital', 'slot'];
-  const folds = Array.from(document.querySelectorAll('#shop .fold')).map((b) => {
-    const ul = document.getElementById(b.getAttribute('aria-controls'));
-    return { id: b.dataset.grp, b, ul, n: b.querySelector('.fold-n'), kinds: Array.from(ul.querySelectorAll('li')).map((li) => li.dataset.kind) };
+  /* разделы «Покупок» по сферам жизни, всегда открыты; у заголовка иконка и счётчик того, что можно купить сейчас */
+  const SEC_ICON = { ads: 'star', job: 'work', health: 'health', network: 'network', home: 'home', capital: 'asset', slot: 'reel' };
+  const secs = Array.from(document.querySelectorAll('#shop > h3.sub')).map((h) => {
+    h.querySelector('img').src = ICON[SEC_ICON[h.dataset.grp]];
+    return { n: h.querySelector('.sec-n'), kinds: Array.from(h.nextElementSibling.querySelectorAll('li[data-kind]')).map((li) => li.dataset.kind) };
   });
-  function applyFold() {
-    folds.forEach((f) => { const shut = M.fold.includes(f.id); f.b.setAttribute('aria-expanded', String(!shut)); f.ul.hidden = shut; });
-  }
-  folds.forEach((f) => f.b.addEventListener('click', () => {
-    M.fold = M.fold.includes(f.id) ? M.fold.filter((g) => g !== f.id) : FOLDS.filter((g) => g === f.id || M.fold.includes(g));
-    applyFold();
-    save();
-  }));
+  /* в «Связях» пока нет покупок: строка говорит, что связи дают; числа из Core */
+  const netNote = { h: $('netNote').querySelector('h3'), p: $('netNote').querySelector('p') };
+  $('netNote').querySelector('img').src = ICON.network;
+  netNote.p.textContent = `Каждая: +${nf.format(C.NET_PCT)}% к доходу до ${C.NET_CAP} связей и +1% к удаче в развилках до ${C.LUCK_CAP}%.`;
   document.querySelectorAll('#deck li').forEach((li) => { deckRows[li.dataset.kind] = Object.assign(rowOf(li), { img: li.querySelector('img') }); });
   $('chargeBtn').querySelector('img').src = ICON.star;
   $('ticks').innerHTML = C.MILESTONES.filter((v) => v >= 100000).map((v) => `<i style="left:${v / C.GOAL * 100}%"></i>`).join('');
@@ -999,11 +995,13 @@
     badge.dataset.empty = ready === 0 ? '1' : '0';
     badge.textContent = ready || '0';
     /* счётчик раздела: тот же признак, что у значка, поэтому сумма разделов равна значку */
-    folds.forEach((f) => {
+    secs.forEach((f) => {
       const n = f.kinds.filter((k) => !AD_ROWS.includes(k) && !shopRows[k].b.disabled).length;
       const txt = n ? String(n) : '';
       if (f.n.textContent !== txt) { f.n.textContent = txt; f.n.dataset.empty = n ? '0' : '1'; }
     });
+    const netTitle = `Связи: ${nf.format(s.network)}`;
+    if (netNote.h.textContent !== netTitle) netNote.h.textContent = netTitle;
   }
 
   /* Колода: по строке на символ. Основная кнопка кладёт карту (у Счетов убирает), ссылка под ней убирает карту. */
@@ -1564,7 +1562,7 @@
     anims = []; phase = 'idle'; pending = null; pendingCharged = null; wantCharge = false; chargeOpen = false; traitOpen = false; scOpen = false;
     $('chargeLay').hidden = true; $('traitLay').hidden = true; $('scLay').hidden = true; stopAd(); forkOpen = false; $('forkLay').hidden = true;
     store.clear();
-    const keep = { sound: M.sound, seenHelp: true, auto: M.auto, speed: M.speed, owned: M.owned, look: M.look, autobuy: M.autobuy, fold: M.fold };
+    const keep = { sound: M.sound, seenHelp: true, auto: M.auto, speed: M.speed, owned: M.owned, look: M.look, autobuy: M.autobuy };
     S = C.newState(null, 1, null, C.ownedScenarios(M.owned));
     M = Object.assign(freshMeta(), keep);
     hideModal();
@@ -1951,12 +1949,11 @@
     M.owned = C.normOwned(M.owned);
     if (!speeds().includes(M.speed)) M.speed = 1;
     M.autobuy = C.normAuto(M.autobuy);
-    M.fold = Array.isArray(M.fold) ? FOLDS.filter((g) => M.fold.includes(g)) : [];
+    delete M.fold; /* разделы раньше сворачивались, теперь всегда открыты */
     M.look = C.normLook(saved.M.look, M.owned, M.theme); /* до слотов тема лежала в M.theme */
     delete M.theme;
   }
   applyTheme();
-  applyFold();
   /* опыт из прошлых версий был процентом к доходу: теперь это очки, которые можно потратить */
   const oldPts = saved && saved.S && saved.S.v < 6 && typeof saved.S.legacy === 'number' && isFinite(saved.S.legacy) ? Math.max(0, Math.round(saved.S.legacy)) : 0;
   if (saved && validState(C.migrate(saved.S))) {
