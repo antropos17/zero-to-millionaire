@@ -20,7 +20,7 @@ if (process.env.T) {
   Core.ASSETS.forEach((a) => { a.income = Math.round(a.income * (as || 1)); });
 }
 const promote = (s) => { while (Core.act(s, 'job')); };
-const SHOP = ['asset', 'home', 'reel', 'add:study', 'cut:bill', 'up:mult', 'up:star', 'up:insure', 'up:coach', 'up:mint', 'up:sick', 'up:club', 'up:ref', 'add:wild'];
+const SHOP = ['asset', 'home', 'reel', 'add:study', 'cut:bill', 'up:mult', 'up:star', 'up:insure', 'up:coach', 'up:mint', 'up:sick', 'up:club', 'up:ref', 'biz', 'add:wild'];
 
 const policies = {
   /* Игрок ушёл: никто ничего не нажимает, развилки проходят мимо */
@@ -72,7 +72,7 @@ const policies = {
         const ev = Core.expected(s), inc = ev - Core.passive(s);
         const gainOf = (kind) => { const t = JSON.parse(JSON.stringify(s)); return Core.act(t, kind) ? Core.expected(t) - ev : 0; };
         const opts = [];
-        for (const k of ['asset', 'home', 'reel', 'cut:bill', 'up:mult', 'up:insure', 'up:star', 'up:coach', 'up:mint', 'up:sick', 'up:club', 'up:ref', 'add:wild']) { if (process.env.NO === k) continue; const c = Core.costOf(s, k); if (c != null) opts.push({ k, cost: c, per: gainOf(k) + (k === 'reel' ? inc * 0.04 : k === 'up:mult' && studying ? inc * 0.03 : k === 'up:star' ? inc * 0.03 : k === 'up:coach' ? inc * 0.02 : k === 'up:sick' ? inc * 0.01 : k === 'up:ref' ? (nj ? inc * 0.015 : 0) : 0) }); }
+        for (const k of ['asset', 'home', 'reel', 'cut:bill', 'up:mult', 'up:insure', 'up:star', 'up:coach', 'up:mint', 'up:sick', 'up:club', 'up:ref', 'biz', 'add:wild']) { if (process.env.NO === k) continue; const c = Core.costOf(s, k); if (c != null) opts.push({ k, cost: c, per: gainOf(k) + (k === 'reel' ? inc * 0.04 : k === 'up:mult' && studying ? inc * 0.03 : k === 'up:star' ? inc * 0.03 : k === 'up:coach' ? inc * 0.02 : k === 'up:sick' ? inc * 0.01 : k === 'up:ref' ? (nj ? inc * 0.015 : 0) : 0) }); }
         if (studying) {
           const c = Core.costOf(s, 'add:study'), need = Core.jobNeed(s) - s.skill;
           const o = Core.odds(s), t = JSON.parse(JSON.stringify(s)); Core.act(t, 'add:study'); const o2 = Core.odds(t);
@@ -146,10 +146,14 @@ function run(name, legacy, seed, life) {
   if (s.traitOptions && p.ads && !process.env.ADS_OLD) Core.extraTrait(s, rng);
   if (s.traitOptions) Core.pickTrait(s, p.trait ? p.trait(s.traitOptions) : s.traitOptions[0]);
   let forks = 0, charges = 0;
+  s._biz = [];
   while (s.status === 'playing') {
     if (s.wonAt != null && !STAY) { Core.retire(s); break; }
     adTurn(p, s);
+    const b0 = s.biz;
     p.turn(s);
+    /* Своё дело: когда куплена ступень и за сколько месяцев её прибавка окупит цену при нынешних должности и связях */
+    for (let k = b0 + 1; k <= s.biz; k++) s._biz.push({ k, age: Core.age(s), pay: Core.BIZ[k - 1].cost / (Core.bizIncome(s, k) - Core.bizIncome(s, k - 1)) });
     /* SPEND=1 вместе со STAY=1: после миллиона бот докупает жильё, как игрок, который играет дальше (боты сами перестают покупать около $600–700 тыс.) */
     if (STAY && process.env.SPEND && s.wonAt != null) while (Core.act(s, 'home'));
     if (p.ads && Core.boostReady(s)) Core.startBoost(s);
@@ -163,22 +167,22 @@ function run(name, legacy, seed, life) {
 }
 
 function report(name, legacy, life, n = +process.env.N || 600) {
-  let wins = 0; const ages = [], finals = [], jobs = [], decks = [], peaks = [], ads = []; let forks = 0, charges = 0, reel = 0, capped = 0, mint = 0, sick = 0, ref = 0; const club = [0, 0, 0, 0, 0]; const goals = {};
+  let wins = 0; const ages = [], finals = [], jobs = [], decks = [], peaks = [], ads = []; let forks = 0, charges = 0, reel = 0, capped = 0, mint = 0, sick = 0, ref = 0; const club = [0, 0, 0, 0, 0], biz = [0, 0, 0, 0, 0], bizAge = [[], [], [], []], bizPay = [[], [], [], []]; const goals = {};
   for (let i = 0; i < n; i++) {
     const s = run(name, legacy, 1000 + i, life);
-    forks += s._forks; charges += s._charges; reel += s.reels4 ? 1 : 0; mint += s.up.mint; sick += s.up.sick; ref += s.up.ref; club[s.up.club] += 1; ads.push(s.ads); if (s.ads >= Core.AD_LIMIT) capped++;
+    forks += s._forks; charges += s._charges; reel += s.reels4 ? 1 : 0; mint += s.up.mint; sick += s.up.sick; ref += s.up.ref; club[s.up.club] += 1; biz[s.biz] += 1; s._biz.forEach((b) => { bizAge[b.k - 1].push(b.age); bizPay[b.k - 1].push(b.pay); }); ads.push(s.ads); if (s.ads >= Core.AD_LIMIT) capped++;
     if (s.wonAt != null) { wins++; ages.push(Core.START_AGE + s.wonAt / Core.YEAR); } else finals.push(s.money);
     peaks.push(s.peak);
     jobs.push(s.job); decks.push(Core.deckSize(s));
     Core.goalsMet(s).forEach((g) => { goals[g] = (goals[g] || 0) + 1; });
   }
   const sort = (a) => a.sort((x, y) => x - y);
-  sort(ages); sort(finals); sort(jobs); sort(decks); sort(peaks); sort(ads);
+  bizAge.forEach(sort); bizPay.forEach(sort); sort(ages); sort(finals); sort(jobs); sort(decks); sort(peaks); sort(ads);
   const q = (a, p) => (a.length ? a[Math.floor((a.length - 1) * p)] : NaN);
   console.log(
     `${name.padEnd(9)} наследие=${legacy}  побед ${(100 * wins / n).toFixed(0).padStart(3)}%` +
     `  миллион p10/med/p90: ${q(ages, 0.1).toFixed(0)}/${q(ages, 0.5).toFixed(0)}/${q(ages, 0.9).toFixed(0)}` +
-    `  проигравшие med: $${Math.round(q(finals, 0.5))}  должность: ${q(jobs, 0.5)}  развилок: ${(forks / n).toFixed(1)}  звёзд: ${(charges / n).toFixed(1)}  колода: ${q(decks, 0.5)}  двор/больничный: ${Math.round(100 * mint / n)}%/${Math.round(100 * sick / n)}%  клуб 0/1/2/3/4: ${club.map((x) => Math.round(100 * x / n)).join('/')}%  рекомендации: ${Math.round(100 * ref / n)}%` + (policies[name].ads ? `  реклама med/max: ${q(ads, 0.5)}/${q(ads, 1)}, упёрлись в лимит ${Math.round(100 * capped / n)}%` : '') + (STAY ? `  к 65: med $${(q(peaks, 0.5) / 1e6).toFixed(1)} млн, $5M ${Math.round(100 * peaks.filter((x) => x >= 5e6).length / n)}%, $25M ${Math.round(100 * peaks.filter((x) => x >= 2.5e7).length / n)}%, $100M ${Math.round(100 * peaks.filter((x) => x >= 1e8).length / n)}%` : '')
+    `  проигравшие med: $${Math.round(q(finals, 0.5))}  должность: ${q(jobs, 0.5)}  развилок: ${(forks / n).toFixed(1)}  звёзд: ${(charges / n).toFixed(1)}  колода: ${q(decks, 0.5)}  двор/больничный: ${Math.round(100 * mint / n)}%/${Math.round(100 * sick / n)}%  клуб 0/1/2/3/4: ${club.map((x) => Math.round(100 * x / n)).join('/')}%  рекомендации: ${Math.round(100 * ref / n)}%  дело 0/1/2/3/4: ${biz.map((x) => Math.round(100 * x / n)).join('/')}%  ступень купили%/возраст/окупаемость мес: ${bizAge.map((a, i) => `${Math.round(100 * a.length / n)}/${a.length ? q(a, 0.5) : '-'}/${a.length ? Math.round(q(bizPay[i], 0.5)) : '-'}`).join(' ')}` + (policies[name].ads ? `  реклама med/max: ${q(ads, 0.5)}/${q(ads, 1)}, упёрлись в лимит ${Math.round(100 * capped / n)}%` : '') + (STAY ? `  к 65: med $${(q(peaks, 0.5) / 1e6).toFixed(1)} млн, $5M ${Math.round(100 * peaks.filter((x) => x >= 5e6).length / n)}%, $25M ${Math.round(100 * peaks.filter((x) => x >= 2.5e7).length / n)}%, $100M ${Math.round(100 * peaks.filter((x) => x >= 1e8).length / n)}%` : '')
   );
   return goals;
 }

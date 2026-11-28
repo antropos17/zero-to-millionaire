@@ -89,6 +89,8 @@ const ok = (name, cond, extra) => { if (cond) passed++; else { failed++; console
   olds.v8 = Object.assign(JSON.parse(JSON.stringify(olds.v7)), { v: 8, ads: 2, starAt: 0, saleAt: 0, sale: false, trait4: false });
   /* v9: последняя версия до Монетного двора и Больничного */
   olds.v9 = Object.assign(JSON.parse(JSON.stringify(olds.v8)), { v: 9, sc: 'base', scOptions: null });
+  /* v11: последняя версия до Своего дела */
+  olds.v11 = Object.assign(JSON.parse(JSON.stringify(olds.v9)), { v: 11, up: Object.assign({}, olds.v9.up, { mint: 0, sick: 0, club: 0, ref: 0 }) });
   for (const [name, S] of Object.entries(olds)) {
     const before = errors.length;
     const p = await open(null, JSON.stringify({ S, M: { seenHelp: true, auto: false, goals: ['m50'], best: 400 }, t: Date.now() }));
@@ -96,7 +98,7 @@ const ok = (name, cond, extra) => { if (cond) passed++; else { failed++; console
     await p.click('#menuPlay'); await p.waitForTimeout(500);
     const s = await st(p);
     const pts = await p.textContent('#ptsLine');
-    ok(`сохранение ${name}: перенесено без потерь`, errors.length === before && s.v === 11 && s.up.club === 0 && s.up.ref === 0 && s.up.mint === 0 && s.up.sick === 0 && s.up.mult === ((S.up && S.up.mult) || 0) && s.sc === 'base' && s.scOptions === null && s.ads === Math.min(8, (S.flags && S.flags.gold) || 0) && s.sale === false && s.trait4 === false && s.money === S.money && s.life === S.life && s.job === S.job && s.deck.wild === 0 && s.perks.genes === 0 && new RegExp('Жизнь ' + S.life).test(menu) && !(await junk(p)), JSON.stringify({ v: s.v, money: s.money, pts, err: errors.slice(before) }));
+    ok(`сохранение ${name}: перенесено без потерь`, errors.length === before && s.v === 12 && s.biz === 0 && s.up.club === 0 && s.up.ref === 0 && s.up.mint === 0 && s.up.sick === 0 && s.up.mult === ((S.up && S.up.mult) || 0) && s.sc === 'base' && s.scOptions === null && s.ads === Math.min(8, (S.flags && S.flags.gold) || 0) && s.sale === false && s.trait4 === false && s.money === S.money && s.life === S.life && s.job === S.job && s.deck.wild === 0 && s.perks.genes === 0 && new RegExp('Жизнь ' + S.life).test(menu) && !(await junk(p)), JSON.stringify({ v: s.v, money: s.money, pts, err: errors.slice(before) }));
     if (name === 'v8') ok('сохранение v9 со старым лимитом: счётчик рекламы 12 приводится к новому лимиту 8', await p.evaluate(() => Core.migrate({ v: 9, ads: 12 }).ads) === 8);
     if (name === 'v6' || name === 'v7' || name === 'v8' || name === 'v9') {
       const head = await p.textContent('#adsHead');
@@ -105,6 +107,13 @@ const ok = (name, cond, extra) => { if (cond) passed++; else { failed++; console
       /* скидка за рекламу перемножается с «Аскетом» и «Умением торговаться» */
       const c = await p.evaluate(() => { const t = JSON.parse(JSON.stringify(window.z2m.state())); const a = Core.costOf(t, 'home'); t.sale = true; return { a, b: Core.costOf(t, 'home'), list: Core.homeCost(t) }; });
       ok(`сохранение ${name}: скидка 20% поверх «Аскета» и перка`, c.a === Math.round(14000 * 0.85 * 0.95) && c.b === Math.round(c.a * 0.8) && c.list === c.a, JSON.stringify(c));
+    }
+    if (name === 'v11') {
+      /* старое сохранение доигрывается до конца жизни; потом Своё дело покупается и приносит доход по формуле */
+      const r = await p.evaluate(() => { const s = window.z2m.state(); if (s.fork) s.fork = null; window.z2m.skip(700); return window.z2m.state().status; });
+      ok('сохранение v11: доигрывается до конца жизни без ошибок', r !== 'playing' && errors.length === before && !(await junk(p)), JSON.stringify({ r, err: errors.slice(before) }));
+      const b = await p.evaluate(() => { const t = Core.newState(); t.money = 5000; t.job = 3; t.network = 10; const ok = Core.act(t, 'biz'); return { ok, biz: t.biz, money: t.money, cost: Core.BIZ[0].cost, base: Core.BIZ[0].base, inc: Core.bizIncome(t), next: Core.bizIncome(t, t.biz + 1) }; });
+      ok('Своё дело: ларёк куплен, доход по формуле', b.ok && b.biz === 1 && b.money === 5000 - b.cost && b.inc === Math.round(b.base * 1.3 * 1.15) && b.next > b.inc, JSON.stringify(b));
     }
     if (name === 'v4') ok('сохранение v4: развилка на месте, три варианта', await p.locator('#forkLay').isVisible() && (await p.locator('#forkLay .opt:visible').count()) === 3);
     if (name === 'v5won') ok('сохранение v5 с победой: окно конца жизни, старый опыт стал очками', /^Миллион в/.test(await p.textContent('#modalTitle')) && /опыт: (\d+)$/.test(pts) && Number(pts.match(/(\d+)$/)[1]) >= 7 + 2, pts);
