@@ -756,9 +756,10 @@
     home: () => `Переезд: ${C.HOMES[S.home].name}`,
     asset: () => `Инвестиция: ${C.ASSETS[S.assets - 1].name}. В колоду легла карта Монеты`,
     reel: () => 'Поставил четвёртый барабан',
+    biz: () => `Своё дело: ${C.BIZ[S.biz - 1].name}, доход ${money(C.bizIncome(S))} в месяц`,
   };
   const UP_FLOAT = { mult: 'Множитель!', star: 'Звезда быстрее', insure: 'Счета мягче', coach: 'Опыт ×2', mint: 'Монеты щедрее', sick: 'Больничный' };
-  const FLOAT = { job: () => 'Повышение!', home: () => 'Новоселье!', asset: () => `+${money(C.assetIncome(S, S.assets - 1))} в мес.`, gym: () => 'здоровье +20', reel: () => 'Четыре барабана!' };
+  const FLOAT = { job: () => 'Повышение!', home: () => 'Новоселье!', asset: () => `+${money(C.assetIncome(S, S.assets - 1))} в мес.`, gym: () => 'здоровье +20', reel: () => 'Четыре барабана!', biz: () => `${money(C.bizIncome(S))} в мес.` };
   function useBoost(li) {
     if (!C.boostReady(S) || modalOpen || forkOpen || chargeOpen || traitOpen || scOpen) return;
     withAd(() => {
@@ -832,6 +833,7 @@
     reel: () => 'Четвёртый барабан',
     'up:club': (l) => `Клуб, уровень ${l}: связи +${C.CLUB_NET}`,
     'up:ref': () => 'Рекомендации: порог должности ниже',
+    biz: (i) => `Своё дело: ${C.BIZ[i - 1].name}`,
   };
   const autoText = (b) => (AUTO_LOG[b.kind] ? AUTO_LOG[b.kind](b.lvl)
     : `Улучшение: ${C.UPGRADES[b.kind.slice(3)].name}` + (C.UPGRADES[b.kind.slice(3)].costs.length > 1 ? `, уровень ${b.lvl}` : ''));
@@ -855,7 +857,7 @@
   const shopRows = {}, deckRows = {};
   const AD_ROWS = ['boost', 'ad-star', 'ad-sale'];
   const rowOf = (li) => ({ li, act: li.querySelector('.shop-act'), h: li.querySelector('h3'), p: li.querySelector('p'), b: li.querySelector('.btn-buy'), hint: li.querySelector('small'), max: li.querySelector('.max-btn'), was: false });
-  const SHOP_ICON = { boost: 'star', 'ad-star': 'star', 'ad-sale': 'finlit', job: 'work', gym: 'gym', home: 'home', asset: 'asset', reel: 'reel', 'up-mult': 'mult', 'up-star': 'star', 'up-insure': 'finlit', 'up-coach': 'coach', 'up-mint': 'coin', 'up-sick': 'health', 'up-club': 'network', 'up-ref': 'work' };
+  const SHOP_ICON = { boost: 'star', 'ad-star': 'star', 'ad-sale': 'finlit', job: 'work', biz: 'coin', gym: 'gym', home: 'home', asset: 'asset', reel: 'reel', 'up-mult': 'mult', 'up-star': 'star', 'up-insure': 'finlit', 'up-coach': 'coach', 'up-mint': 'coin', 'up-sick': 'health', 'up-club': 'network', 'up-ref': 'work' };
   document.querySelectorAll('#shop li[data-kind]').forEach((li) => {
     li.querySelector('img').src = ICON[SHOP_ICON[li.dataset.kind]];
     shopRows[li.dataset.kind] = rowOf(li);
@@ -948,6 +950,17 @@
         enabled: open && ready, progress: (s.skill - from) / (need - from), hint: 'растёт от Учёбы',
       });
     } else setRow(shopRows.job, { title: 'Вершина карьеры', desc: 'Выше только свой единорог, а он у тебя уже есть.', verb: 'Потолок', price: 'карьеры', done: true, progress: 1 });
+
+    /* Своё дело: следующая ступень заменяет прошлую; доходы сейчас и после покупки из Core.bizIncome */
+    const bc = C.costOf(s, 'biz');
+    if (bc != null) {
+      const nb = C.BIZ[s.biz].name, inc = C.bizIncome(s), next = C.bizIncome(s, s.biz + 1);
+      setRow(shopRows.biz, Object.assign({
+        title: s.biz ? nb : `Своё дело: ${nb}`,
+        desc: s.biz ? `${C.BIZ[s.biz - 1].name}: доход ${money(inc)} → ${money(next)} в месяц` : `+${money(next)} в месяц, растёт с должностью и связями`,
+        verb: s.biz ? 'Расширить' : 'Открыть',
+      }, pay(bc)));
+    } else setRow(shopRows.biz, { title: `Своё дело: ${C.BIZ[C.BIZ.length - 1].name}`, desc: `Своё дело приносит ${money(C.bizIncome(s))} в месяц.`, verb: 'Куплено', price: 'максимум', done: true, progress: 1 });
 
     const hf = C.healthFactor(s), full = s.health >= 100;
     const less = hf < 1 ? ` <span class="warn">Зарплата урезана на ${Math.round((1 - hf) * 100)}%.</span>` : '';
@@ -1612,6 +1625,7 @@
     ['up:sick', 'Больничный', 'Один уровень'],
     ['up:club', 'Клуб', 'Следующий уровень'],
     ['up:ref', 'Рекомендации', 'Один уровень'],
+    ['biz', 'Своё дело', 'Следующая ступень'],
   ];
   const ruleOn = (k) => (k === 'job' ? M.autobuy.job : M.autobuy.kinds[k]);
   const ruleCount = () => AUTO_RULES.filter(([k]) => ruleOn(k)).length;

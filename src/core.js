@@ -146,8 +146,8 @@ const Core = (() => {
      kinds: какие покупки вкладки «Покупки» брать. По умолчанию всё выключено.
      Запас не ниже ×3: с ×1 и ×2 игрок, который ничего не нажимает, выигрывал заметно чаще и раньше бота nofocus
      (docs/BALANCE-REPORT.md, раздел «Автопокупки»). Клуб и Рекомендации проверены ботами autoidle и autostudy
-     при запасе ×3–×5: побед 0%, как без них (раздел «Связи: Клуб и Рекомендации»). */
-  const AUTO_KINDS = ['gym', 'home', 'asset', 'reel', 'up:mult', 'up:star', 'up:insure', 'up:coach', 'up:mint', 'up:sick', 'up:club', 'up:ref'];
+     при запасе ×3–×5: побед 0%, как без них (раздел «Связи: Клуб и Рекомендации»); Своё дело при ×3 — тоже 0% (раздел «Своё дело»). */
+  const AUTO_KINDS = ['gym', 'home', 'asset', 'reel', 'up:mult', 'up:star', 'up:insure', 'up:coach', 'up:mint', 'up:sick', 'up:club', 'up:ref', 'biz'];
   const AUTO_RESERVES = [3, 4, 5];
   const normAuto = (a) => {
     const src = a && typeof a === 'object' && !Array.isArray(a) ? a : {}, ks = src.kinds && typeof src.kinds === 'object' ? src.kinds : {}, kinds = {};
@@ -1477,7 +1477,7 @@ const Core = (() => {
     else if (kind === 'home') { s.home += 1; note(s, 'home', { i: s.home }); }
     else if (kind === 'asset') { s.assets += 1; s.deck.coin += 1; note(s, 'asset', { i: s.assets - 1 }); }
     else if (kind === 'reel') { s.reels4 = true; note(s, 'reel'); }
-    else if (kind === 'biz') s.biz += 1;
+    else if (kind === 'biz') { s.biz += 1; note(s, 'biz', { i: s.biz - 1 }); }
     else if (kind.slice(0, 4) === 'add:') { const sym = kind.slice(4); s.deck[sym] += 1; s.bought[sym] += 1; }
     else if (kind.slice(0, 3) === 'up:') { s.up[kind.slice(3)] += 1; s.charge = Math.min(s.charge, chargeMax(s)); if (kind === 'up:club') s.network += CLUB_NET; }
     else if (kind.slice(0, 4) === 'cut:') { const sym = kind.slice(4); s.deck[sym] -= 1; if (sym === 'bill') s.billsCut += 1; else s.cut += 1; }
@@ -1489,7 +1489,7 @@ const Core = (() => {
      Сначала бесплатное повышение, потом самое дешёвое из включённого, пока денег не меньше цены × запас.
      Запас не меньше 1, поэтому деньги автопокупка в минус не уводит.
      Возвращает купленное по порядку: { kind, cost, lvl } — lvl это должность, жильё, номер инвестиции или уровень улучшения после покупки. */
-  const autoLvl = (s, k) => (k === 'job' ? s.job : k === 'home' ? s.home : k === 'asset' ? s.assets - 1 : k.slice(0, 3) === 'up:' ? s.up[k.slice(3)] : null);
+  const autoLvl = (s, k) => (k === 'job' ? s.job : k === 'home' ? s.home : k === 'asset' ? s.assets - 1 : k === 'biz' ? s.biz : k.slice(0, 3) === 'up:' ? s.up[k.slice(3)] : null);
   function autoBuy(s, rules) {
     const a = normAuto(rules), out = [];
     if (!a.on || s.status !== 'playing' || s.fork || s.traitOptions || s.scOptions) return out;
@@ -1549,6 +1549,7 @@ const Core = (() => {
     const j = last('job'); if (j) add(j, 50, `Повышение: ${JOBS[j.i].name}`, 'good');
     const h = last('home'); if (h) add(h, 40, `Переезд: ${HOMES[h.i].name}`, 'good');
     const a = last('asset'); if (a) add(a, 35, `Вложился: ${ASSETS[a.i].name}`, 'good');
+    const b = last('biz'); if (b && BIZ[b.i]) add(b, 36, `Своё дело: ${BIZ[b.i].name}`, 'good');
     const best = yes.filter((e) => e.d > 0).sort((x, y) => y.d - x.d)[0];
     const worst = forks.filter((e) => e.d < 0).sort((x, y) => x.d - y.d)[0];
     if (best) add(best, 45, `${best.t}: ${signedUsd(best.d)}`, 'good');

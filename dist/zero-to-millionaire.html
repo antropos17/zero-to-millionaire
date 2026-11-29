@@ -1068,6 +1068,7 @@ html[data-theme="dusk"] .screen { background: radial-gradient(circle at 50% 18%,
       <h3 class="sub" data-grp="job"><img alt=""><span class="sec-t">Бизнес</span><span class="sec-n" data-empty="1"></span></h3>
       <ul class="shop" id="grp-job">
         <li data-kind="job"><img alt=""><div class="shop-text"><h3></h3><p></p></div><div class="shop-act"><button class="btn btn-buy" type="button"><b></b><span></span></button></div></li>
+        <li data-kind="biz"><img alt=""><div class="shop-text"><h3></h3><p></p></div><div class="shop-act"><button class="btn btn-buy" type="button"><b></b><span></span></button></div></li>
       </ul>
       <h3 class="sub" data-grp="health"><img alt=""><span class="sec-t">Здоровье</span><span class="sec-n" data-empty="1"></span></h3>
       <ul class="shop" id="grp-health">
@@ -1450,8 +1451,8 @@ const Core = (() => {
      kinds: какие покупки вкладки «Покупки» брать. По умолчанию всё выключено.
      Запас не ниже ×3: с ×1 и ×2 игрок, который ничего не нажимает, выигрывал заметно чаще и раньше бота nofocus
      (docs/BALANCE-REPORT.md, раздел «Автопокупки»). Клуб и Рекомендации проверены ботами autoidle и autostudy
-     при запасе ×3–×5: побед 0%, как без них (раздел «Связи: Клуб и Рекомендации»). */
-  const AUTO_KINDS = ['gym', 'home', 'asset', 'reel', 'up:mult', 'up:star', 'up:insure', 'up:coach', 'up:mint', 'up:sick', 'up:club', 'up:ref'];
+     при запасе ×3–×5: побед 0%, как без них (раздел «Связи: Клуб и Рекомендации»); Своё дело при ×3 — тоже 0% (раздел «Своё дело»). */
+  const AUTO_KINDS = ['gym', 'home', 'asset', 'reel', 'up:mult', 'up:star', 'up:insure', 'up:coach', 'up:mint', 'up:sick', 'up:club', 'up:ref', 'biz'];
   const AUTO_RESERVES = [3, 4, 5];
   const normAuto = (a) => {
     const src = a && typeof a === 'object' && !Array.isArray(a) ? a : {}, ks = src.kinds && typeof src.kinds === 'object' ? src.kinds : {}, kinds = {};
@@ -2781,7 +2782,7 @@ const Core = (() => {
     else if (kind === 'home') { s.home += 1; note(s, 'home', { i: s.home }); }
     else if (kind === 'asset') { s.assets += 1; s.deck.coin += 1; note(s, 'asset', { i: s.assets - 1 }); }
     else if (kind === 'reel') { s.reels4 = true; note(s, 'reel'); }
-    else if (kind === 'biz') s.biz += 1;
+    else if (kind === 'biz') { s.biz += 1; note(s, 'biz', { i: s.biz - 1 }); }
     else if (kind.slice(0, 4) === 'add:') { const sym = kind.slice(4); s.deck[sym] += 1; s.bought[sym] += 1; }
     else if (kind.slice(0, 3) === 'up:') { s.up[kind.slice(3)] += 1; s.charge = Math.min(s.charge, chargeMax(s)); if (kind === 'up:club') s.network += CLUB_NET; }
     else if (kind.slice(0, 4) === 'cut:') { const sym = kind.slice(4); s.deck[sym] -= 1; if (sym === 'bill') s.billsCut += 1; else s.cut += 1; }
@@ -2793,7 +2794,7 @@ const Core = (() => {
      Сначала бесплатное повышение, потом самое дешёвое из включённого, пока денег не меньше цены × запас.
      Запас не меньше 1, поэтому деньги автопокупка в минус не уводит.
      Возвращает купленное по порядку: { kind, cost, lvl } — lvl это должность, жильё, номер инвестиции или уровень улучшения после покупки. */
-  const autoLvl = (s, k) => (k === 'job' ? s.job : k === 'home' ? s.home : k === 'asset' ? s.assets - 1 : k.slice(0, 3) === 'up:' ? s.up[k.slice(3)] : null);
+  const autoLvl = (s, k) => (k === 'job' ? s.job : k === 'home' ? s.home : k === 'asset' ? s.assets - 1 : k === 'biz' ? s.biz : k.slice(0, 3) === 'up:' ? s.up[k.slice(3)] : null);
   function autoBuy(s, rules) {
     const a = normAuto(rules), out = [];
     if (!a.on || s.status !== 'playing' || s.fork || s.traitOptions || s.scOptions) return out;
@@ -2853,6 +2854,7 @@ const Core = (() => {
     const j = last('job'); if (j) add(j, 50, `Повышение: ${JOBS[j.i].name}`, 'good');
     const h = last('home'); if (h) add(h, 40, `Переезд: ${HOMES[h.i].name}`, 'good');
     const a = last('asset'); if (a) add(a, 35, `Вложился: ${ASSETS[a.i].name}`, 'good');
+    const b = last('biz'); if (b && BIZ[b.i]) add(b, 36, `Своё дело: ${BIZ[b.i].name}`, 'good');
     const best = yes.filter((e) => e.d > 0).sort((x, y) => y.d - x.d)[0];
     const worst = forks.filter((e) => e.d < 0).sort((x, y) => x.d - y.d)[0];
     if (best) add(best, 45, `${best.t}: ${signedUsd(best.d)}`, 'good');
@@ -4140,9 +4142,10 @@ const Art = (() => {
     home: () => `Переезд: ${C.HOMES[S.home].name}`,
     asset: () => `Инвестиция: ${C.ASSETS[S.assets - 1].name}. В колоду легла карта Монеты`,
     reel: () => 'Поставил четвёртый барабан',
+    biz: () => `Своё дело: ${C.BIZ[S.biz - 1].name}, доход ${money(C.bizIncome(S))} в месяц`,
   };
   const UP_FLOAT = { mult: 'Множитель!', star: 'Звезда быстрее', insure: 'Счета мягче', coach: 'Опыт ×2', mint: 'Монеты щедрее', sick: 'Больничный' };
-  const FLOAT = { job: () => 'Повышение!', home: () => 'Новоселье!', asset: () => `+${money(C.assetIncome(S, S.assets - 1))} в мес.`, gym: () => 'здоровье +20', reel: () => 'Четыре барабана!' };
+  const FLOAT = { job: () => 'Повышение!', home: () => 'Новоселье!', asset: () => `+${money(C.assetIncome(S, S.assets - 1))} в мес.`, gym: () => 'здоровье +20', reel: () => 'Четыре барабана!', biz: () => `${money(C.bizIncome(S))} в мес.` };
   function useBoost(li) {
     if (!C.boostReady(S) || modalOpen || forkOpen || chargeOpen || traitOpen || scOpen) return;
     withAd(() => {
@@ -4216,6 +4219,7 @@ const Art = (() => {
     reel: () => 'Четвёртый барабан',
     'up:club': (l) => `Клуб, уровень ${l}: связи +${C.CLUB_NET}`,
     'up:ref': () => 'Рекомендации: порог должности ниже',
+    biz: (i) => `Своё дело: ${C.BIZ[i - 1].name}`,
   };
   const autoText = (b) => (AUTO_LOG[b.kind] ? AUTO_LOG[b.kind](b.lvl)
     : `Улучшение: ${C.UPGRADES[b.kind.slice(3)].name}` + (C.UPGRADES[b.kind.slice(3)].costs.length > 1 ? `, уровень ${b.lvl}` : ''));
@@ -4239,7 +4243,7 @@ const Art = (() => {
   const shopRows = {}, deckRows = {};
   const AD_ROWS = ['boost', 'ad-star', 'ad-sale'];
   const rowOf = (li) => ({ li, act: li.querySelector('.shop-act'), h: li.querySelector('h3'), p: li.querySelector('p'), b: li.querySelector('.btn-buy'), hint: li.querySelector('small'), max: li.querySelector('.max-btn'), was: false });
-  const SHOP_ICON = { boost: 'star', 'ad-star': 'star', 'ad-sale': 'finlit', job: 'work', gym: 'gym', home: 'home', asset: 'asset', reel: 'reel', 'up-mult': 'mult', 'up-star': 'star', 'up-insure': 'finlit', 'up-coach': 'coach', 'up-mint': 'coin', 'up-sick': 'health', 'up-club': 'network', 'up-ref': 'work' };
+  const SHOP_ICON = { boost: 'star', 'ad-star': 'star', 'ad-sale': 'finlit', job: 'work', biz: 'coin', gym: 'gym', home: 'home', asset: 'asset', reel: 'reel', 'up-mult': 'mult', 'up-star': 'star', 'up-insure': 'finlit', 'up-coach': 'coach', 'up-mint': 'coin', 'up-sick': 'health', 'up-club': 'network', 'up-ref': 'work' };
   document.querySelectorAll('#shop li[data-kind]').forEach((li) => {
     li.querySelector('img').src = ICON[SHOP_ICON[li.dataset.kind]];
     shopRows[li.dataset.kind] = rowOf(li);
@@ -4332,6 +4336,17 @@ const Art = (() => {
         enabled: open && ready, progress: (s.skill - from) / (need - from), hint: 'растёт от Учёбы',
       });
     } else setRow(shopRows.job, { title: 'Вершина карьеры', desc: 'Выше только свой единорог, а он у тебя уже есть.', verb: 'Потолок', price: 'карьеры', done: true, progress: 1 });
+
+    /* Своё дело: следующая ступень заменяет прошлую; доходы сейчас и после покупки из Core.bizIncome */
+    const bc = C.costOf(s, 'biz');
+    if (bc != null) {
+      const nb = C.BIZ[s.biz].name, inc = C.bizIncome(s), next = C.bizIncome(s, s.biz + 1);
+      setRow(shopRows.biz, Object.assign({
+        title: s.biz ? nb : `Своё дело: ${nb}`,
+        desc: s.biz ? `${C.BIZ[s.biz - 1].name}: доход ${money(inc)} → ${money(next)} в месяц` : `+${money(next)} в месяц, растёт с должностью и связями`,
+        verb: s.biz ? 'Расширить' : 'Открыть',
+      }, pay(bc)));
+    } else setRow(shopRows.biz, { title: `Своё дело: ${C.BIZ[C.BIZ.length - 1].name}`, desc: `Своё дело приносит ${money(C.bizIncome(s))} в месяц.`, verb: 'Куплено', price: 'максимум', done: true, progress: 1 });
 
     const hf = C.healthFactor(s), full = s.health >= 100;
     const less = hf < 1 ? ` <span class="warn">Зарплата урезана на ${Math.round((1 - hf) * 100)}%.</span>` : '';
@@ -4996,6 +5011,7 @@ const Art = (() => {
     ['up:sick', 'Больничный', 'Один уровень'],
     ['up:club', 'Клуб', 'Следующий уровень'],
     ['up:ref', 'Рекомендации', 'Один уровень'],
+    ['biz', 'Своё дело', 'Следующая ступень'],
   ];
   const ruleOn = (k) => (k === 'job' ? M.autobuy.job : M.autobuy.kinds[k]);
   const ruleCount = () => AUTO_RULES.filter(([k]) => ruleOn(k)).length;

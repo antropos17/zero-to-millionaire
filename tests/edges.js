@@ -59,6 +59,20 @@ const ok = (name, cond, extra) => { if (cond) passed++; else { failed++; console
     'очень много денег': mut((c) => { c.S.money = 987654321012; c.S.peak = c.S.money; c.S.wonAt = 20; c.S.won = { reels4: false, assets: 0, debt: false, low: false, deck: 21, gold: 0 }; c.S.asked = true; }),
     'глубокий долг': mut((c) => { c.S.money = -98765432; c.S.health = 0; }),
   };
+  /* неверные уровни Клуба, Рекомендаций и Своего дела: validState такое сохранение не принимает, жизнь начинается заново */
+  const rejected = {
+    'Клуб выше максимума': mut((c) => { c.S.up.club = 9; }),
+    'Клуб дробный': mut((c) => { c.S.up.club = 1.5; }),
+    'Клуб строкой': mut((c) => { c.S.up.club = '2'; }),
+    'Рекомендации 2': mut((c) => { c.S.up.ref = 2; }),
+    'Рекомендации true': mut((c) => { c.S.up.ref = true; }),
+    'дело выше последней ступени': mut((c) => { c.S.biz = 5; }),
+    'дело минус': mut((c) => { c.S.biz = -1; }),
+    'дело дробное': mut((c) => { c.S.biz = 1.5; }),
+    'дело строкой': mut((c) => { c.S.biz = '2'; }),
+    'дела нет': mut((c) => { delete c.S.biz; }),
+  };
+  Object.assign(broken, rejected);
   for (const [name, raw] of Object.entries(broken)) {
     const before = errors.length;
     const p = await open(null, raw);
@@ -72,6 +86,7 @@ const ok = (name, cond, extra) => { if (cond) passed++; else { failed++; console
     const s = await st(p), j = await junk(p);
     const over = await p.evaluate(() => document.documentElement.scrollWidth - innerWidth);
     ok(`битое сохранение «${name}»: игра работает`, errors.length === before && !j && over <= 0 && (s.month > m0 || s.status !== 'playing' || s.fork), JSON.stringify({ err: errors.slice(before, before + 2), j, over, month: s.month, status: s.status }));
+    if (rejected[name]) ok(`битое сохранение «${name}»: не принято, жизнь с начала`, s.month < good.S.month && s.biz === 0 && s.up.club === 0 && s.up.ref === 0, JSON.stringify({ month: s.month, saved: good.S.month, biz: s.biz, club: s.up.club, ref: s.up.ref }));
     await p.close();
   }
 
@@ -255,7 +270,7 @@ const ok = (name, cond, extra) => { if (cond) passed++; else { failed++; console
     await p.close();
     return r;
   };
-  const OFF = (a) => a && a.on === false && a.job === false && a.reserve === 3 && Object.values(a.kinds).every((v) => v === false) && Object.keys(a.kinds).length === 12;
+  const OFF = (a) => a && a.on === false && a.job === false && a.reserve === 3 && Object.values(a.kinds).every((v) => v === false) && Object.keys(a.kinds).length === require('../src/core.js').AUTO_KINDS.length;
   const RULES = { on: true, reserve: 3, job: true, kinds: { gym: true, home: true, asset: true } };
   const comfortCases = [
     ['×8 без покупки', { speed: 8 }, (r) => r.speed === 1 && !r.bar],

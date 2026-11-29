@@ -156,7 +156,7 @@ const ok = (name, cond, extra) => { console.log((cond ? 'PASS ' : 'FAIL ') + nam
   });
   ok('с Рекомендациями порог должности в строке и в счётчике навыка — из Core.jobNeed', jr.need < jr.base && jr.btn.includes(`0 из ${jr.need}`) && jr.st === `0/${jr.need}`, JSON.stringify(jr));
   const groups = await p.evaluate(() => Array.from(document.querySelectorAll('#shop > h3.sub')).map((h) => h.querySelector('.sec-t').textContent + ':' + Array.from(h.nextElementSibling.querySelectorAll('li')).map((li) => li.dataset.kind || li.id).join(',')).join(' | '));
-  ok('покупки разложены по сферам жизни в нужном порядке', groups === 'Бонусы · 0 из 8:boost,ad-star,ad-sale | Бизнес:job | Здоровье:gym,up-sick | Связи:netNote,up-club,up-ref | Жильё:home | Капитал:asset,up-insure,up-mint | Слот:reel,up-mult,up-star,up-coach', groups);
+  ok('покупки разложены по сферам жизни в нужном порядке', groups === 'Бонусы · 0 из 8:boost,ad-star,ad-sale | Бизнес:job,biz | Здоровье:gym,up-sick | Связи:netNote,up-club,up-ref | Жильё:home | Капитал:asset,up-insure,up-mint | Слот:reel,up-mult,up-star,up-coach', groups);
   /* Клуб: каждый уровень кнопкой списывает цену из Core и даёт CLUB_NET связей; после четвёртого строка «Куплено» */
   const keepNet = await p.evaluate(() => { const s = window.z2m.state(); return { network: s.network, money: s.money, job: s.job, skill: s.skill }; });
   const clubLv = [];
@@ -178,6 +178,28 @@ const ok = (name, cond, extra) => { console.log((cond ? 'PASS ' : 'FAIL ') + nam
   const rr = await p.evaluate(() => ({ need: Core.jobNeed(window.z2m.state()), s: window.z2m.state() }));
   ok('«Рекомендации»: покупка снижает порог в строке должности, в строке видно «было» и «стало»', rr.s.up.ref === 1 && rr.s.money === 0 && rr.need < refBase && jobBefore.includes(`0 из ${refBase}`) && (await btn('job').textContent()).includes(`0 из ${rr.need}`) && refWill.includes(`${rr.need} вместо ${refBase}`) && (await p.textContent('li[data-kind="up-ref"] p')).includes(`${rr.need} вместо ${refBase}`) && await btn('up-ref').isDisabled() && /Куплено/.test(await p.textContent('li[data-kind="up-ref"]')), JSON.stringify({ jobBefore, refWill, need: rr.need }));
   await p.evaluate((k) => { const s = window.z2m.state(); Object.assign(s, k); s.up.club = 0; s.up.ref = 0; window.z2m.refresh(); }, keepNet);
+  /* Своё дело: каждая из четырёх ступеней кнопкой; в строке имена ступеней и доходы из Core.bizIncome; без денег кнопка выключена */
+  const keepBiz = await p.evaluate(() => { const s = window.z2m.state(); return { network: s.network, money: s.money, job: s.job, biz: s.biz }; });
+  await set(p, { job: 3, network: 10 });
+  const flat = (t) => t.replace(/[\s\u00a0\u202f\u2060]/g, '');
+  const bizLv = [];
+  for (let i = 0; i < 4; i++) {
+    const c = await p.evaluate(() => Core.costOf(window.z2m.state(), 'biz'));
+    await set(p, { money: c - 1 });
+    const off = await btn('biz').isDisabled();
+    const r0 = await p.evaluate(() => { const s = window.z2m.state(); return { inc: Core.bizIncome(s), next: Core.bizIncome(s, s.biz + 1), name: Core.BIZ[s.biz].name, cur: s.biz ? Core.BIZ[s.biz - 1].name : '' }; });
+    const t0 = flat(await p.textContent('li[data-kind="biz"]'));
+    await set(p, { money: c });
+    await btn('biz').click();
+    const s1 = await st(p);
+    bizLv.push({ c, ok: off && s1.money === 0 && s1.biz === i + 1 && t0.includes('$' + r0.next) && (!i || t0.includes('$' + r0.inc)) && t0.includes(flat(r0.name)) && t0.includes(flat(r0.cur)) && s1.story.some((e) => e.k === 'biz' && e.i === i) });
+  }
+  const bizTop = await p.evaluate(() => { const s = window.z2m.state(); return { inc: Core.bizIncome(s), cost: Core.costOf(s, 'biz'), chron: Core.chronicle(s).lines.map((l) => l.text) }; });
+  const bizLast = flat(await p.textContent('li[data-kind="biz"]'));
+  ok('«Своё дело»: четыре ступени покупаются кнопкой, в строке доходы из Core.bizIncome, покупка в летописи', bizLv.every((x) => x.ok) && bizLv.map((x) => x.c).join(',') === '2000,10000,40000,150000' && bizTop.chron.includes('Своё дело: Сеть'), JSON.stringify({ bizLv, chron: bizTop.chron }));
+  await set(p, { money: 9999999 });
+  ok('«Своё дело» на последней ступени: строка на месте, кнопка выключена, доход из Core', bizTop.cost === null && await btn('biz').isDisabled() && /Куплено/.test(bizLast) && bizLast.includes('$' + bizTop.inc), bizLast);
+  await p.evaluate((k) => { const s = window.z2m.state(); Object.assign(s, k); s.story = s.story.filter((e) => e.k !== 'biz'); window.z2m.refresh(); }, keepBiz);
   /* пара монет платит пассивный доход за 6 месяцев: работа до .387, учёба .516, здоровье .613, связи .677, шанс .774, монета .871 */
   await fix(p, { money: 100, assets: 1, deck: Object.assign({}, D0, { coin: 3 }) });
   const c0 = await p.evaluate(() => { const s = window.z2m.state(); return { money: s.money, sal: Core.salary(s), pas: Core.passive(s) }; });
@@ -763,7 +785,7 @@ const ok = (name, cond, extra) => { console.log((cond ? 'PASS ' : 'FAIL ') + nam
   const am = (await meta(p)).autobuy;
   ok('после покупки: строка автопокупок в «Покупках», по умолчанию всё выключено', await p.locator('#autoBar').isVisible() && /выключены/.test(await p.textContent('#autoBar')) && am.on === false && am.job === false && Object.values(am.kinds).every((v) => v === false));
   await p.click('#autoEdit');
-  ok('окно «Автопокупки» открывается: главный выключатель, запас и тринадцать правил', await p.locator('#autoLay').isVisible() && (await p.locator('#autoList button').count()) === 13 && (await p.locator('#autoRes button').count()) === 3);
+  ok('окно «Автопокупки» открывается: главный выключатель, запас и четырнадцать правил', await p.locator('#autoLay').isVisible() && (await p.locator('#autoList button').count()) === 14 && (await p.locator('#autoRes button').count()) === 3);
   await p.evaluate(() => { if (document.getElementById('autoBtn').getAttribute('aria-pressed') !== 'true') document.getElementById('autoBtn').click(); });
   const mOpen = (await st(p)).month; await p.waitForTimeout(1500);
   ok('пока окно открыто, месяц стоит', (await st(p)).month === mOpen);
@@ -848,7 +870,7 @@ const ok = (name, cond, extra) => { console.log((cond ? 'PASS ' : 'FAIL ') + nam
   ok(`×1 и ×8 при одной очереди случайностей: ${N8} месяцев совпадают до поля`, diff === -1 && slow.trail.length === N8 && quick.trail.length === N8, diff === -1 ? `развилок: ${slow.forks}` : `расходятся с месяца ${diff + 1}`);
   ok('на ×8 развилки открываются так же', quick.forks === slow.forks && quick.forks > 0, `развилок ${quick.forks} и ${slow.forks}`);
 
-  const NA = 120, ALL_AUTO = { on: true, reserve: 3, job: true, kinds: Object.fromEntries(['gym', 'home', 'asset', 'reel', 'up:mult', 'up:star', 'up:insure', 'up:coach', 'up:mint', 'up:sick', 'up:club', 'up:ref'].map((k) => [k, true])) };
+  const NA = 120, ALL_AUTO = { on: true, reserve: 3, job: true, kinds: Object.fromEntries(['gym', 'home', 'asset', 'reel', 'up:mult', 'up:star', 'up:insure', 'up:coach', 'up:mint', 'up:sick', 'up:club', 'up:ref', 'biz'].map((k) => [k, true])) };
   const bought = [];
   const auto = await runLife({ seenHelp: true, auto: false, speed: 8, owned: ['speed8', 'autobuy'], autobuy: ALL_AUTO }, NA, async (q, i) => { bought[i] = await q.evaluate(() => window.z2m.autoLast()); });
   const hand = await runLife({ seenHelp: true, auto: false, speed: 8, owned: ['speed8'] }, NA, async (q, i) => {
@@ -868,6 +890,17 @@ const ok = (name, cond, extra) => { console.log((cond ? 'PASS ' : 'FAIL ') + nam
   });
   await nq.context().close();
   ok('автопокупки «Клуба» и «Рекомендаций» равны ручным act()', nu.same && nu.club === 4 && nu.ref === 1, JSON.stringify(nu));
+  /* Своё дело: автопокупка с запасом ×1 и ×3 даёт то же состояние, что ручные act() тех же ступеней, и не уводит в минус */
+  const bq = await mk();
+  const bu = await bq.evaluate(() => [1, 3].map((reserve) => {
+    const a = Core.newState(); a.money = 5000000; a.job = 2;
+    const b = JSON.parse(JSON.stringify(a));
+    const got = Core.autoBuy(a, { on: true, reserve, job: false, kinds: { biz: true } });
+    got.forEach((g) => Core.act(b, g.kind));
+    return { reserve, kinds: got.map((g) => g.kind + g.lvl).join(','), same: JSON.stringify(a) === JSON.stringify(b), biz: a.biz, money: a.money };
+  }));
+  await bq.context().close();
+  ok('автопокупка «Своего дела» равна ручным act() и не уводит в минус', bu.every((x) => x.same && x.money >= 0) && bu[0].biz === 4 && bu[0].kinds === 'biz1,biz2,biz3,biz4' && bu[1].biz === 4, JSON.stringify(bu));
   /* в минус могут увести Счета (их на старте 10), поэтому смотрим только месяцы, где автопокупки что-то купили */
   ok('автопокупки не уводят деньги в минус', auto.trail.every((x, i) => !(bought[i] || []).length || JSON.parse(x).money >= 0) && nb.length > 5);
 
