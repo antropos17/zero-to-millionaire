@@ -880,6 +880,9 @@ html[data-theme="dusk"] .screen { background: radial-gradient(circle at 50% 18%,
 .auto-bar .auto-sw { flex: none; min-height: 32px; }
 .auto-bar .auto-sw b { font-size: 13px; }
 .modal.auto { width: min(440px, 100%); gap: 9px; }
+/* прокручивается только список правил: «Готово» всегда на виду, как в #modalBox */
+#autoBox { overflow: hidden; grid-template-rows: auto auto auto auto minmax(0, 1fr); }
+#autoBox .auto-list { overflow-y: auto; min-height: 0; align-content: start; overscroll-behavior: contain; }
 .auto-main { background: var(--paper-2); border-radius: 12px; padding: 6px 10px; }
 .auto-res { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 13px; font-weight: 800; }
 .auto-res span { flex: 1 1 100%; }

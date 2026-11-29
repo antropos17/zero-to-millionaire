@@ -59,13 +59,14 @@ const ok = (name, cond, extra) => { if (cond) passed++; else { failed++; console
     'очень много денег': mut((c) => { c.S.money = 987654321012; c.S.peak = c.S.money; c.S.wonAt = 20; c.S.won = { reels4: false, assets: 0, debt: false, low: false, deck: 21, gold: 0 }; c.S.asked = true; }),
     'глубокий долг': mut((c) => { c.S.money = -98765432; c.S.health = 0; }),
   };
-  /* неверные уровни Клуба, Рекомендаций и Своего дела: validState такое сохранение не принимает, жизнь начинается заново */
+  /* неверные уровни улучшений, Клуба, Рекомендаций и Своего дела: validState такое сохранение не принимает, жизнь начинается заново */
   const rejected = {
     'Клуб выше максимума': mut((c) => { c.S.up.club = 9; }),
     'Клуб дробный': mut((c) => { c.S.up.club = 1.5; }),
     'Клуб строкой': mut((c) => { c.S.up.club = '2'; }),
     'Рекомендации 2': mut((c) => { c.S.up.ref = 2; }),
     'Рекомендации true': mut((c) => { c.S.up.ref = true; }),
+    'Множитель дробный': mut((c) => { c.S.up.mult = 1.5; }),
     'дело выше последней ступени': mut((c) => { c.S.biz = 5; }),
     'дело минус': mut((c) => { c.S.biz = -1; }),
     'дело дробное': mut((c) => { c.S.biz = 1.5; }),

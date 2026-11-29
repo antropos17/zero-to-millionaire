@@ -190,8 +190,9 @@ const Core = (() => {
      on: общий выключатель; reserve: покупать, когда денег не меньше цены × запас; job: брать бесплатное повышение;
      kinds: какие покупки вкладки «Покупки» брать. По умолчанию всё выключено.
      Запас не ниже ×3: с ×1 и ×2 игрок, который ничего не нажимает, выигрывал заметно чаще и раньше бота nofocus
-     (docs/BALANCE-REPORT.md, раздел «Автопокупки»). */
-  const AUTO_KINDS = ['gym', 'home', 'asset', 'reel', 'up:mult', 'up:star', 'up:insure', 'up:coach', 'up:mint', 'up:sick'];
+     (docs/BALANCE-REPORT.md, раздел «Автопокупки»). Клуб и Рекомендации проверены ботами autoidle и autostudy
+     при запасе ×3–×5: побед 0%, как без них (раздел «Связи: Клуб и Рекомендации»); Своё дело при ×3 — тоже 0% (раздел «Своё дело»). */
+  const AUTO_KINDS = ['gym', 'home', 'asset', 'reel', 'up:mult', 'up:star', 'up:insure', 'up:coach', 'up:mint', 'up:sick', 'up:club', 'up:ref', 'biz'];
   const AUTO_RESERVES = [3, 4, 5];
   const normAuto = (a) => {
     const src = a && typeof a === 'object' && !Array.isArray(a) ? a : {}, ks = src.kinds && typeof src.kinds === 'object' ? src.kinds : {}, kinds = {};
@@ -234,6 +235,19 @@ const Core = (() => {
     { name: 'Свой фонд', cost: 350000, income: 6240 },
   ];
 
+  /* Своё дело: лестница, следующая ступень заменяет прошлую. Доход ступени в месяц —
+     base × (1 + BIZ_JOB_PCT% за каждую должность) × (1 + NET_PCT% за каждую связь, до NET_CAP), как связи у зарплаты.
+     Прибавка каждой ступени к прошлой окупается за 180–200 месяцев при первой должности без связей и в 1,5–2,5 раза
+     быстрее на средних должностях со связями: дело растёт вместе с карьерой, Капитал (ASSETS) — нет. Случайности нет.
+     Баланс: docs/BALANCE-REPORT.md, раздел «Своё дело». */
+  const BIZ = [
+    { name: 'Ларёк', cost: 2000, base: 10 },
+    { name: 'Кофейня', cost: 10000, base: 60 },
+    { name: 'Мастерская', cost: 40000, base: 280 },
+    { name: 'Сеть', cost: 150000, base: 1100 },
+  ];
+  const BIZ_JOB_PCT = 10;
+
   const MILESTONES = [1000, 10000, 50000, 100000, 250000, 500000];
   const PAY = { workPair: 1, workTriple: 5, jackpot: 12, billPair: 1, billTriple: 4, coinPair: 6, coinTriple: 24 };
   const SKILL_PCT = 1;
@@ -256,8 +270,17 @@ const Core = (() => {
     coach: { name: 'Тренер', costs: [25000] },
     mint: { name: 'Монетный двор', costs: [20000] },
     sick: { name: 'Больничный', costs: [5000] },
+    club: { name: 'Клуб', costs: [800, 4000, 15000, 45000] },
+    ref: { name: 'Рекомендации', costs: [6000] },
   };
-  const UP_IDS = Object.keys(UPGRADES);
+  /* UP_IDS — улучшения слота (раздел «Слот»), NET_UP_IDS — покупки раздела «Связи». Покупаются одинаково: act(s, 'up:…') */
+  const NET_UP_IDS = ['club', 'ref'];
+  const UP_IDS = Object.keys(UPGRADES).filter((id) => !NET_UP_IDS.includes(id));
+  /* Клуб: каждый уровень даёт столько связей. Рекомендации: каждая связь снижает порог навыка
+     следующей должности на REF_PCT процента, но не больше чем за REF_CAP связей */
+  const CLUB_NET = 4;
+  const REF_PCT = 0.5;
+  const REF_CAP = 20;
   /* Множитель: значения и их шансы в процентах на каждом уровне. Крутится только в месяц с хорошим событием. */
   const MULT_TABLES = [null, [[1, 80], [2, 15], [3, 5]], [[1, 74], [2, 16], [3, 7], [5, 3]], [[1, 68], [2, 17], [3, 9], [5, 4], [10, 2]]];
   const CHARGE_NEED = [10, 8, 6];
@@ -285,13 +308,13 @@ const Core = (() => {
   function newState(perks, life, rng, scenarios) {
     const P = normPerks(perks), start = PERKS.cash.vals[P.cash];
     const s = {
-      v: 10,
+      v: 12,
       money: start, month: 0, job: 0, skill: 0, health: 100, network: PERKS.ties.vals[P.ties],
-      home: 0, assets: 0,
+      home: 0, assets: 0, biz: 0,
       deck: Object.assign({}, START_DECK, { study: START_DECK.study + P.school, wild: P.joker }),
       bought: { study: 0, health: 0, network: 0, chance: 0, wild: 0 }, billsCut: 0, cut: 0,
       charge: P.star ? CHARGE_NEED[0] : 0, xp: { work: 0, study: 0, health: 0, network: 0 }, reels4: false,
-      up: { mult: 0, star: 0, insure: 0, coach: 0, mint: 0, sick: 0 }, boost: 0, boostAt: 0,
+      up: { mult: 0, star: 0, insure: 0, coach: 0, mint: 0, sick: 0, club: 0, ref: 0 }, boost: 0, boostAt: 0,
       ads: 0, starAt: STAR_FIRST, saleAt: 0, sale: false, trait4: false,
       focus: 'work', fork: null, lastForks: [], ms: 0,
       trait: null, traitOptions: null,
@@ -391,6 +414,10 @@ const Core = (() => {
     if (s && s.v === 9 && s.ads > AD_LIMIT) s.ads = AD_LIMIT;
     /* до v10 не было Монетного двора и Больничного */
     if (s && s.v === 9) { s.v = 10; if (s.up) { s.up.mint = 0; s.up.sick = 0; } }
+    /* до v11 не было Клуба и Рекомендаций */
+    if (s && s.v === 10) { s.v = 11; if (s.up) { s.up.club = 0; s.up.ref = 0; } }
+    /* до v12 не было Своего дела */
+    if (s && s.v === 11) { s.v = 12; s.biz = 0; }
     return s;
   }
 
@@ -484,6 +511,10 @@ const Core = (() => {
   const gold = (s) => (s._gold ? GOLD_LUCK : 0);
   const luck = (s) => Math.min(LUCK_CAP, s.network) + (s.trait === 'lucky' ? 10 : 0) + gold(s);
   const assetIncome = (s, i) => Math.round(ASSETS[i].income * (1 + 0.1 * s.perks.genes) * (s.trait === 'financier' ? 1.2 : 1));
+
+  /* Доход Своего дела в месяц, если бы было куплено n ступеней (по умолчанию сколько куплено сейчас): 0 без дела.
+     Интерфейс показывает текущий доход bizIncome(s) и доход следующей ступени bizIncome(s, s.biz + 1). */
+  const bizIncome = (s, n = s.biz) => (n >= 1 && BIZ[n - 1] ? Math.round(BIZ[n - 1].base * (1 + BIZ_JOB_PCT / 100 * s.job) * (1 + NET_PCT / 100 * Math.min(s.network, NET_CAP))) : 0);
 
   function passive(s) {
     let sum = 0;
@@ -815,7 +846,7 @@ const Core = (() => {
     },
     vacancy: {
       ages: [22, 55],
-      ok: (s) => s.job >= 1 && s.job < JOBS.length - 1 && s.skill < JOBS[s.job + 1].skill,
+      ok: (s) => s.job >= 1 && s.job < JOBS.length - 1 && s.skill < jobNeed(s),
       make(s) {
         const p = (30 + luck(s)) / 100, next = JOBS[s.job + 1];
         return {
@@ -1087,6 +1118,70 @@ const Core = (() => {
         };
       },
     },
+
+    /* ----- семья, машина и поздние годы ----- */
+    newcar: {
+      ages: [22, 50],
+      make(s) {
+        const b = baseSalary(s), cost = b * 6, p = (50 + luck(s)) / 100;
+        return {
+          title: 'Пора менять машину', text: 'Старая третий раз за год стоит у мастера.',
+          a: { label: `Новая за ${usd(cost)}`, note: '+1 карта Работы: успеваешь на дальние заказы', cost, run(st) { st.money -= cost; shiftCards(st, 'work', 1); return { text: 'Купил новую машину', tone: 'good' }; } },
+          b: { label: `Подержанная за ${usd(b)}`, note: `${pct(p)}: прослужит без проблем. ${pct(1 - p)}: ещё −${usd(b * 2)} на ремонт`,
+            run(st, rng) { st.money -= b; if (rng() < p) return { text: 'Подержанная машина ездит', tone: 'plain' }; st.money -= b * 2; return { text: 'Подержанная машина ушла в ремонт', tone: 'bad' }; } },
+        };
+      },
+    },
+    parents: {
+      ages: [45, 64], once: true,
+      make(s) {
+        const b = baseSalary(s);
+        return {
+          title: 'Родителям нужна помощь', text: 'Отец после операции, маме одной с ним тяжело.',
+          a: { label: 'Ездить к ним каждые выходные', note: `Связи +2, здоровье −10, −${usd(b)}`, run(st) { st.network += 2; hp(st, -10); st.money -= b; return { text: 'Выходные у родителей', tone: 'good' }; } },
+          b: { label: 'Перевезти к себе', note: 'Связи +1, но +1 карта Счетов в колоду', run(st) { st.network += 1; shiftCards(st, 'bill', 1); return { text: 'Родители переехали к тебе', tone: 'plain' }; } },
+        };
+      },
+    },
+    pension: {
+      ages: [55, 64], once: true,
+      /* авто-золото не умеет назвать «−1 карта Счетов» (видит только прибавку карт) и написало бы просто «Бесплатно» */
+      gold() {
+        return { label: 'Взносы доплачивает работодатель', note: '−1 карта Счетов, бесплатно', run(st) { shiftCards(st, 'bill', -1); return { text: 'Работодатель оплатил пенсионные взносы', tone: 'good' }; } };
+      },
+      ok: (s) => s.deck.bill > MIN_CARDS.bill,
+      make(s) {
+        const cost = baseSalary(s) * 4;
+        return {
+          title: 'Пора подумать о пенсии', text: 'Консультант в банке разложил три графика и налил чаю.',
+          a: { label: `Отложить ${usd(cost)}`, note: '−1 карта Счетов: в старости меньше трат', cost, run(st) { st.money -= cost; shiftCards(st, 'bill', -1); return { text: 'Начал копить на пенсию', tone: 'good' }; } },
+          b: { label: 'Пожить для себя', note: 'Здоровье +8', run(st) { hp(st, 8); return { text: 'Решил пожить для себя', tone: 'plain' }; } },
+        };
+      },
+    },
+    grandchild: {
+      ages: [52, 64], once: true,
+      make(s) {
+        const b = baseSalary(s);
+        return {
+          title: 'Родился внук', text: 'Дети спрашивают, сможешь ли иногда с ним посидеть.',
+          a: { label: 'Брать внука на выходные', note: `+1 карта Здоровья, связи +2, −${usd(b * 2)}`, run(st) { shiftCards(st, 'health', 1); st.network += 2; st.money -= b * 2; return { text: 'Выходные с внуком', tone: 'good' }; } },
+          b: { label: 'Видеться по праздникам', note: NOTHING },
+        };
+      },
+    },
+    abroad: {
+      ages: [55, 64], once: true,
+      ok: (s) => s.health < 90,
+      make(s) {
+        const cost = baseSalary(s) * 4;
+        return {
+          title: 'Переехать к морю за границу', text: 'Друзья уже там и каждый вечер шлют закаты.',
+          a: { label: `Переехать за ${usd(cost)}`, note: 'Здоровье +20, связи −4', cost, run(st) { st.money -= cost; hp(st, 20); st.network = Math.max(0, st.network - 4); return { text: 'Переехал к морю', tone: 'good' }; } },
+          b: { label: 'Остаться дома', note: 'Связи +1', run(st) { st.network += 1; return { text: 'Остался дома, среди своих', tone: 'plain' }; } },
+        };
+      },
+    },
   };
   const FORK_IDS = Object.keys(FORKS);
 
@@ -1112,6 +1207,7 @@ const Core = (() => {
     mba: 'MBA за счёт компании', carrepair: 'Починить по гарантии', inheritance: 'Принять, юрист снял долги', doctor: 'Сменить режим по страховке',
     midlife: 'Мотоцикл отдал знакомый', college: 'Учёба по гранту', heart: 'Обследование по страховке', mentoring: 'Взять стажёров в рабочее время',
     dacha: 'Дачу отдают даром', volunteer: 'Ходить, работа отпускает', kitten: 'Забрать, приют даёт корм', taxrefund: 'Оформить через приложение',
+    newcar: 'Новая машина за счёт фирмы', parents: 'Ездить по очереди с сестрой', grandchild: 'Брать внука, сваты помогают', abroad: 'Переехать, дети оплатили дорогу',
   };
   const GOLD_TEXT = { gamerelease: 'Прошёл игру в отгулах', inheritance: 'Принял наследство без долгов', nightshift: 'Месяц дневных смен', carrepair: 'Починил машину по гарантии', midlife: 'Мотоцикл достался даром', dacha: 'Дача досталась даром' };
   const snap = (st) => ({ money: st.money, health: st.health, network: st.network, skill: st.skill, deck: Object.assign({}, st.deck) });
@@ -1242,18 +1338,20 @@ const Core = (() => {
     if (s.status !== 'playing' || s.fork || s.traitOptions || s.scOptions) return null;
     const ev = evaluate(s, reels);
     const before = s.money;
-    /* «Удачный год»: зарплата, пассив и деньги хороших событий ×BOOST_K */
+    /* «Удачный год»: зарплата, пассив, Своё дело и деньги хороших событий ×BOOST_K */
     const k = s.boost > 0 ? BOOST_K : 1;
     const pay = Math.round(salary(s) * k);
     const base = baseSalary(s);
     const inc = Math.round(passive(s) * k);
+    /* Своё дело: доход по формуле bizIncome, Монеты его не умножают */
+    const biz = Math.round(bizIncome(s) * k);
     const yearBefore = age(s);
     const parts = [];
     const levelUps = [];
     const gain = { skill: 0, network: 0, health: 0 };
     let chargeFull = false;
 
-    s.money += pay + inc;
+    s.money += pay + inc + biz;
     const beforeEvent = s.money;
 
     const items = ev.combos.map((c) => ({ c, fx: effect(s, c.sym, c.count) })).concat(ev.sets.map((id) => ({ set: SET_BY[id], fx: Object.assign({}, SET_BY[id].fx) })));
@@ -1317,7 +1415,7 @@ const Core = (() => {
       : tones.every((t) => t === 'plain') ? 'plain' : tones.includes('bad') && event < 0 ? 'bad' : 'good';
     return {
       reels, combos: parts, combo: parts[0] || null, text: parts.length ? parts.map((x) => x.text).join('; ') : 'Обычный месяц',
-      tone, delta, event, gain, pay, inc, milestone, levelUps, chargeFull, mult, boosted: k > 1, million,
+      tone, delta, event, gain, pay, inc, biz, milestone, levelUps, chargeFull, mult, boosted: k > 1, million,
       charged: !!(opts && opts.charged), birthday: age(s) !== yearBefore,
     };
   }
@@ -1325,7 +1423,7 @@ const Core = (() => {
   /* Средний доход за месяц при текущей колоде, без развилок, «Своего месяца» и «Удачного года» */
   function expected(s) {
     const a = analyze(s), base = baseSalary(s), inc = passive(s), mean = multMean(s);
-    return salary(s) + inc + base * (a.good * mean + a.bad) + inc * a.months * mean;
+    return salary(s) + inc + bizIncome(s) + base * (a.good * mean + a.bad) + inc * a.months * mean;
   }
 
   /* Миллион жизнь не заканчивает: можно выйти на пенсию или играть до 65. Возвращает true в момент первого миллиона. */
@@ -1378,16 +1476,20 @@ const Core = (() => {
   const homeCost = (s) => (s.home + 1 < HOMES.length ? price(s, HOMES[s.home + 1].cost) : null);
   const assetCost = (s) => (s.assets < ASSETS.length ? price(s, ASSETS[s.assets].cost) : null);
   const reelCost = (s) => (s.reels4 ? null : price(s, REEL4_COST));
+  const bizCost = (s) => (s.biz < BIZ.length ? price(s, BIZ[s.biz].cost) : null);
   const upCost = (s, id) => (UPGRADES[id] && s.up[id] < UPGRADES[id].costs.length ? price(s, UPGRADES[id].costs[s.up[id]]) : null);
   const nextJob = (s) => (s.job + 1 < JOBS.length ? JOBS[s.job + 1] : null);
+  /* Порог навыка должности i (по умолчанию следующей) с учётом Рекомендаций. Единственный источник порога. */
+  const jobNeed = (s, i = s.job + 1) => (JOBS[i] ? Math.ceil(JOBS[i].skill * (1 - REF_PCT / 100 * Math.min(s.network, REF_CAP) * s.up.ref)) : null);
   /* Покупки вкладки «Покупки», на которые действует скидка за рекламу (должность бесплатная, колода в своей вкладке) */
-  const onSale = (kind) => kind === 'gym' || kind === 'home' || kind === 'asset' || kind === 'reel' || (typeof kind === 'string' && kind.slice(0, 3) === 'up:');
+  const onSale = (kind) => kind === 'gym' || kind === 'home' || kind === 'asset' || kind === 'reel' || kind === 'biz' || (typeof kind === 'string' && kind.slice(0, 3) === 'up:');
   function listCost(s, kind) {
     switch (kind) {
       case 'gym': return s.health >= 100 ? null : gymCost(s);
       case 'home': return homeCost(s);
       case 'asset': return assetCost(s);
       case 'reel': return reelCost(s);
+      case 'biz': return bizCost(s);
     }
     if (typeof kind !== 'string') return null;
     if (kind.slice(0, 4) === 'add:') return addCost(s, kind.slice(4));
@@ -1401,12 +1503,12 @@ const Core = (() => {
     return c != null && s.sale && onSale(kind) ? Math.round(c * (1 - SALE_CUT)) : c;
   }
 
-  /* kind: job, gym, home, asset, reel, add:символ, cut:символ, up:улучшение */
+  /* kind: job, gym, home, asset, reel, biz, add:символ, cut:символ, up:улучшение */
   function act(s, kind) {
     if (s.status !== 'playing' || s.fork || s.traitOptions || s.scOptions) return false;
     if (kind === 'job') {
       const j = nextJob(s);
-      if (!j || s.skill < j.skill) return false;
+      if (!j || s.skill < jobNeed(s)) return false;
       s.job += 1;
       s.deck.work += 1;
       note(s, 'job', { i: s.job });
@@ -1420,8 +1522,9 @@ const Core = (() => {
     else if (kind === 'home') { s.home += 1; note(s, 'home', { i: s.home }); }
     else if (kind === 'asset') { s.assets += 1; s.deck.coin += 1; note(s, 'asset', { i: s.assets - 1 }); }
     else if (kind === 'reel') { s.reels4 = true; note(s, 'reel'); }
+    else if (kind === 'biz') { s.biz += 1; note(s, 'biz', { i: s.biz - 1 }); }
     else if (kind.slice(0, 4) === 'add:') { const sym = kind.slice(4); s.deck[sym] += 1; s.bought[sym] += 1; }
-    else if (kind.slice(0, 3) === 'up:') { s.up[kind.slice(3)] += 1; s.charge = Math.min(s.charge, chargeMax(s)); }
+    else if (kind.slice(0, 3) === 'up:') { s.up[kind.slice(3)] += 1; s.charge = Math.min(s.charge, chargeMax(s)); if (kind === 'up:club') s.network += CLUB_NET; }
     else if (kind.slice(0, 4) === 'cut:') { const sym = kind.slice(4); s.deck[sym] -= 1; if (sym === 'bill') s.billsCut += 1; else s.cut += 1; }
     return true;
   }
@@ -1431,7 +1534,7 @@ const Core = (() => {
      Сначала бесплатное повышение, потом самое дешёвое из включённого, пока денег не меньше цены × запас.
      Запас не меньше 1, поэтому деньги автопокупка в минус не уводит.
      Возвращает купленное по порядку: { kind, cost, lvl } — lvl это должность, жильё, номер инвестиции или уровень улучшения после покупки. */
-  const autoLvl = (s, k) => (k === 'job' ? s.job : k === 'home' ? s.home : k === 'asset' ? s.assets - 1 : k.slice(0, 3) === 'up:' ? s.up[k.slice(3)] : null);
+  const autoLvl = (s, k) => (k === 'job' ? s.job : k === 'home' ? s.home : k === 'asset' ? s.assets - 1 : k === 'biz' ? s.biz : k.slice(0, 3) === 'up:' ? s.up[k.slice(3)] : null);
   function autoBuy(s, rules) {
     const a = normAuto(rules), out = [];
     if (!a.on || s.status !== 'playing' || s.fork || s.traitOptions || s.scOptions) return out;
@@ -1491,6 +1594,7 @@ const Core = (() => {
     const j = last('job'); if (j) add(j, 50, `Повышение: ${JOBS[j.i].name}`, 'good');
     const h = last('home'); if (h) add(h, 40, `Переезд: ${HOMES[h.i].name}`, 'good');
     const a = last('asset'); if (a) add(a, 35, `Вложился: ${ASSETS[a.i].name}`, 'good');
+    const b = last('biz'); if (b && BIZ[b.i]) add(b, 36, `Своё дело: ${BIZ[b.i].name}`, 'good');
     const best = yes.filter((e) => e.d > 0).sort((x, y) => y.d - x.d)[0];
     const worst = forks.filter((e) => e.d < 0).sort((x, y) => x.d - y.d)[0];
     if (best) add(best, 45, `${best.t}: ${signedUsd(best.d)}`, 'good');
@@ -1541,11 +1645,11 @@ const Core = (() => {
     MILESTONES, PAY, CARD_BASE, CARD_GROW, BILL_REMOVE, SKILL_PCT, NET_PCT, NET_CAP, LUCK_CAP, FORK_IDS, SETS, WILD_COSTS, PERKS, PERK_IDS, WEALTH, BOOST_LEN, BOOST_REST, BOOST_K,
     evaluate, normPerks, perkCost, lifePoints, retire, boostReady, startBoost, TRAITS, TRAIT_IDS, GOALS, CARD_NAME,
     CHARGE_MAX, LEVELED, XP_LEVELS, LEVEL_MULT, REEL4_COST, UPGRADES, UP_IDS, MULT_TABLES, CHARGE_NEED, INSURE_CUT, MINT_BONUS, SICK_CUT, GOLD_LUCK,
-    chargeMax, multTable, multMean, upCost,
+    chargeMax, multTable, multMean, upCost, NET_UP_IDS, CLUB_NET, REF_PCT, REF_CAP, jobNeed, BIZ, BIZ_JOB_PCT, bizIncome,
     migrate, reelCount, level, effect, canCharge, chargedReels, deckSize, addCost, removeCost, pickTrait, forkAllowed,
     newState, age, monthsLeft, weights, odds, healthFactor, incomeMult, baseSalary, salary, luck, passive, assetIncome,
     healthDecay, rollReels, resolve, spin, expected, fork, choose, act, setFocus, check,
-    gymCost, homeCost, assetCost, reelCost, nextJob, costOf, goalsMet, goalLost, MIN_CARDS, chronicle,
+    gymCost, homeCost, assetCost, reelCost, bizCost, nextJob, costOf, goalsMet, goalLost, MIN_CARDS, chronicle,
     STORE, STORE_IDS, STORE_SHELVES, THEMES, THEME_BASE, normOwned, normTheme, ownsTheme, noAds,
     LOOK_BASE, LOOK_SLOTS, LOOK_SLOT_IDS, lookValues, ownsLook, normLook,
     AUTO_KINDS, AUTO_RESERVES, normAuto, autoBuy,
