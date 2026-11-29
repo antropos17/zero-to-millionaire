@@ -694,6 +694,8 @@ const ok = (name, cond, extra) => { console.log((cond ? 'PASS ' : 'FAIL ') + nam
   await p.evaluate(() => { window.z2m.payRestore = ['thanks', 'nope']; });
   await p.click('#storeRestore');
   ok('«Восстановить покупки» не дарит лишнего и не дублирует', /Новых покупок не найдено/.test(await p.textContent('#storeNote')) && (await owned(p)).length === ALLIDS.length);
+  const sc = await p.evaluate(() => { const g = (i) => document.getElementById(i), sh = g('storeShelves'), box = g('storeBox'); sh.scrollTop = sh.scrollHeight; box.scrollTop = box.scrollHeight; const r = g('storeClose').getBoundingClientRect(); return { top: r.top, bottom: r.bottom, vh: innerHeight, sh: sh.scrollTop }; });
+  ok('«Закрыть» в магазине видна после прокрутки полок', sc.sh > 0 && sc.top >= 0 && sc.bottom <= sc.vh, JSON.stringify(sc));
   await p.click('#storeClose');
   ok('магазин закрывается в один тап, в меню видна благодарность', !(await p.locator('#storeLay').isVisible()) && await p.locator('#menuThanks').isVisible() && /ничего не меняет в игре/i.test(await p.evaluate(() => Core.STORE.thanks.note)));
   /* темы меняют только цвета: ни одна рамка не сдвигается */

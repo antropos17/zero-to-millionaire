@@ -782,6 +782,9 @@ img, svg { display: block; }
 .store-head .btn-small { min-height: 40px; padding: 6px 14px; font-size: 15px; flex: none; }
 .store-lead { font-size: 13px; color: var(--muted); }
 .store-shelves { display: grid; gap: 12px; }
+/* прокручиваются только полки: «Закрыть» всегда на виду, как в #autoBox */
+#storeBox { overflow: hidden; grid-template-rows: auto auto minmax(0, 1fr) auto auto; }
+#storeBox .store-shelves { overflow-y: auto; min-height: 0; align-content: start; overscroll-behavior: contain; }
 .store-shelf h3 { font-family: var(--display); font-weight: 700; font-size: 13px; margin-bottom: 6px; }
 .store-shelf ul { display: grid; gap: 6px; }
 .store-shelf li { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 10px; padding: 8px 10px; background: #fff; border: 2px solid var(--paper-2); border-radius: 14px; }
