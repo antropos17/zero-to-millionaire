@@ -78,6 +78,9 @@ const ok = (name, cond, extra) => { if (cond) passed++; else { failed++; console
     'след constructor': mut((c) => { c.S.kept = [{ f: 'constructor', pick: 'a', m: 5 }]; }),
     'след от отказа': mut((c) => { c.S.kept = [{ f: 'kitten', pick: 'b', m: 5 }]; }),
     'след без месяца': mut((c) => { c.S.kept = [{ f: 'wedding', pick: 'a', m: 'x' }]; }),
+    'снимка пятилетки нет': mut((c) => { delete c.S.lap; }),
+    'снимок пятилетки из будущего': mut((c) => { c.S.lap.m = c.S.month + 50; }),
+    'снимок пятилетки мусором': mut((c) => { c.S.lap = { m: 0, job: 'x' }; }),
   };
   Object.assign(broken, rejected);
   for (const [name, raw] of Object.entries(broken)) {
@@ -166,6 +169,41 @@ const ok = (name, cond, extra) => { if (cond) passed++; else { failed++; console
     ok('следы: пережили сохранение и загрузку, партнёр и малыш на сцене', s.v === 13 && s.kept.length === 2 && s.kept[1].f === 'child' && drawn.back === 1 && drawn.front === 1 && errors.length === before, JSON.stringify({ kept: s.kept, drawn, err: errors.slice(before) }));
     const grown = await p.evaluate(() => { const s = window.z2m.state(); const out = []; for (const m of [130, 200, 290, 400]) { s.month = m; out.push(Core.traces(s).child); } return out.join(); });
     ok('следы: ребёнок растёт вместе с героем', grown === 'baby,kid,teen,adult', grown);
+    await p.close();
+  }
+
+  /* 2б. Итог пятилетки: лента на 25 годах, сама уходит, по касанию уходит, автоспин не стоит, поверх развилки не появляется */
+  {
+    const before = errors.length;
+    const p = await open();
+    await p.click('#menuPlay'); await p.waitForTimeout(500); await p.click('#modalBtn'); await p.click('#autoBtn');
+    const lane = () => p.evaluate(() => { const r = document.getElementById('recap'); return { on: !r.hidden, t: r.textContent }; });
+    const toBirthday = (age) => p.evaluate((a) => { const s = window.z2m.state(); s.fork = null; s.month = (a - 18) * 12 - 1; s.deck = { work: 6, study: 4, health: 3, network: 2, chance: 3, coin: 0, bill: 4, wild: 0 }; s.focus = 'work'; s.lastForks = []; window.z2m.refresh(); }, age);
+    await toBirthday(25);
+    await force(p, [0.1, 0.1, 0.1]);
+    await p.click('#spinBtn'); await p.waitForTimeout(1300);
+    const a = await lane();
+    ok('итог пятилетки: лента на 25 годах с периодом 18–25', a.on && /^18–25 лет · заработано \$/.test(a.t), JSON.stringify(a));
+    await p.waitForTimeout(4600);
+    ok('итог пятилетки: лента ушла сама', !(await lane()).on);
+    await toBirthday(30);
+    await force(p, [0.1, 0.1, 0.1]);
+    await p.click('#spinBtn'); await p.waitForTimeout(1300);
+    const shown = (await lane()).on;
+    await p.click('#recap');
+    ok('итог пятилетки: касание закрывает ленту', shown && !(await lane()).on);
+    await toBirthday(35);
+    await force(p, [0.8, 0.8, 0.1]);
+    await p.click('#spinBtn'); await p.waitForTimeout(1500);
+    ok('итог пятилетки: поверх развилки ленты нет', await p.locator('#forkLay').isVisible() && !(await lane()).on && (await st(p)).lap.m === 17 * 12);
+    await p.waitForTimeout(400); await p.click('#forkB'); await p.waitForTimeout(300);
+    await toBirthday(40);
+    await p.click('#autoBtn');
+    await force(p, [0.1, 0.1, 0.1]);
+    await p.click('#spinBtn'); await p.waitForTimeout(1300);
+    const m0 = (await st(p)).month, on = (await lane()).on;
+    await p.waitForTimeout(2600);
+    ok('итог пятилетки: автоспин идёт, пока лента видна', on && (await st(p)).month > m0 && errors.length === before, JSON.stringify({ on, m0, m1: (await st(p)).month, err: errors.slice(before) }));
     await p.close();
   }
 

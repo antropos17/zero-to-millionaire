@@ -193,6 +193,28 @@ img, svg { display: block; }
 .tag.pop { animation: tagpop 0.5s cubic-bezier(0.3, 1.5, 0.5, 1); }
 @keyframes tagpop { 40% { transform: scale(1.22) rotate(-3deg); } }
 .fx { position: absolute; inset: 0; pointer-events: none; }
+/* Итог пятилетки: поверх неба, под кнопками сцены; вёрстку не двигает */
+.recap {
+  position: absolute;
+  top: 46px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: calc(100% - 24px);
+  padding: 6px 12px;
+  border-radius: 14px;
+  border: 2px solid var(--navy);
+  background: rgba(27, 31, 75, 0.9);
+  color: #fff;
+  font-size: 12.5px;
+  line-height: 1.25;
+  text-align: center;
+  cursor: pointer;
+  animation: recapin 0.35s ease-out;
+}
+.recap b { display: block; color: var(--yellow); font-weight: 900; }
+.recap span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; font-weight: 700; }
+@keyframes recapin { from { opacity: 0; transform: translate(-50%, -6px); } }
 .float {
   position: absolute;
   transform: translate(-50%, -100%);
@@ -746,6 +768,8 @@ img, svg { display: block; }
 @media (max-height: 700px) and (max-width: 919px) {
   .forecast { display: none; }
   .scene-wrap { height: 100px; }
+  .recap { top: 4px; left: 46px; right: 124px; transform: none; width: auto; max-width: none; padding: 3px 8px; font-size: 11px; animation: none; }
+  .recap span { -webkit-line-clamp: 2; }
   .titlebar { padding: 4px 12px; }
   .hud { padding: 6px 12px 8px; gap: 4px; }
   .money { font-size: 23px; }
@@ -997,6 +1021,7 @@ html[data-theme="dusk"] .screen { background: radial-gradient(circle at 50% 18%,
             <button class="icon-btn" id="helpBtn" type="button" aria-label="Как играть">?</button>
           </div>
         </div>
+        <div class="recap" id="recap" role="status" hidden></div>
         <div class="fx" id="fx" aria-hidden="true"></div>
       </div>
 
@@ -1589,8 +1614,9 @@ const Core = (() => {
       flags: { debt: false, low: false, yes: 0, gold: 0, sets: [], quad: false },
       perks: P, life: life || 1,
       status: 'playing', peak: start, wonAt: null, won: null, earned: 0,
-      story: [], kept: [],
+      story: [], kept: [], lap: null,
     };
+    s.lap = lapOf(s);
     const scs = Array.isArray(scenarios) ? SC_IDS.filter((id) => scenarios.includes(id)) : [];
     if (scs.length) s.scOptions = [SC_BASE].concat(scs);
     /* со второй жизни сначала выбирается черта */
@@ -1620,6 +1646,7 @@ const Core = (() => {
     s.peak = Math.max(s.peak, s.money);
     note(s, 'start', { sc: id });
     if (s.money < 0) { s.flags.debt = true; note(s, 'debt'); }
+    s.lap = lapOf(s);
     return true;
   }
 
@@ -1685,8 +1712,9 @@ const Core = (() => {
     if (s && s.v === 10) { s.v = 11; if (s.up) { s.up.club = 0; s.up.ref = 0; } }
     /* до v12 не было Своего дела */
     if (s && s.v === 11) { s.v = 12; s.biz = 0; }
-    /* до v13 сцена не помнила развилок: старая жизнь следов не получает (по летописи не угадываем) */
-    if (s && s.v === 12) { s.v = 13; s.kept = []; }
+    /* до v13 сцена не помнила развилок: старая жизнь следов не получает (по летописи не угадываем);
+       итог пятилетки считается с момента загрузки и так и подписан: «с 37 до 40 лет» */
+    if (s && s.v === 12) { s.v = 13; s.kept = []; s.lap = s.flags ? lapOf(s) : null; }
     return s;
   }
 
@@ -2467,6 +2495,18 @@ const Core = (() => {
   };
   /* ребёнок растёт вместе с героем: малыш, школьник, подросток, взрослый */
   const childStage = (years) => (years < 3 ? 'baby' : years < 12 ? 'kid' : years < 18 ? 'teen' : 'adult');
+  /* Итог пятилетки: снимок на прошлом рубеже (25, 30 … лет) и что изменилось с него. Только вид, на игру не влияет */
+  const lapOf = (s) => ({ m: s.month, job: s.job, home: s.home, ms: s.ms, earned: s.earned, yes: s.flags.yes, kept: s.kept.length });
+  function recap(s) {
+    const L = s.lap, from = START_AGE + Math.floor(L.m / YEAR), to = age(s);
+    if (from >= to) return null;
+    const stageAt = (m) => { const e = s.kept.find((x) => x.f === 'child' && x.m <= m); return e ? childStage(Math.floor((m - e.m) / YEAR)) : null; };
+    const was = stageAt(L.m), now = stageAt(s.month);
+    return {
+      from, to, job: s.job > L.job ? s.job : null, home: s.home > L.home ? s.home : null, ms0: L.ms, ms: s.ms,
+      earned: s.earned - L.earned, yes: s.flags.yes - L.yes, traces: s.kept.slice(L.kept).map((e) => TRACES[e.f].k), grew: was && now !== was ? now : null,
+    };
+  }
   function traces(s) {
     const t = {};
     for (const e of s.kept || []) {
@@ -2699,6 +2739,9 @@ const Core = (() => {
     if (s.boost > 0) s.boost -= 1;
     const delta = s.money - before;
     if (delta > 0) s.earned += delta;
+    /* рубеж пятилетки: сводка для ленты и новый снимок (заработок за месяц рубежа уже в счёте) */
+    let lap = null;
+    if (age(s) !== yearBefore && age(s) >= 25 && age(s) % 5 === 0) { lap = s.lap ? recap(s) : null; s.lap = lapOf(s); }
     if (s.money > s.peak) s.peak = s.money;
     track(s);
     const milestone = bumpMilestone(s);
@@ -2709,7 +2752,7 @@ const Core = (() => {
     return {
       reels, combos: parts, combo: parts[0] || null, text: parts.length ? parts.map((x) => x.text).join('; ') : 'Обычный месяц',
       tone, delta, event, gain, pay, inc, biz, milestone, levelUps, chargeFull, mult, boosted: k > 1, million,
-      charged: !!(opts && opts.charged), birthday: age(s) !== yearBefore,
+      charged: !!(opts && opts.charged), birthday: age(s) !== yearBefore, recap: lap,
     };
   }
 
@@ -3524,6 +3567,8 @@ const Art = (() => {
     if (!Number.isInteger(s.up.club) || s.up.club < 0 || s.up.club > C.UPGRADES.club.costs.length || (s.up.ref !== 0 && s.up.ref !== 1)) return false;
     if (!Array.isArray(s.lastForks) || !Array.isArray(s.flags.sets)) return false;
     if (!Array.isArray(s.kept) || !s.kept.every((e) => e && Object.prototype.hasOwnProperty.call(C.TRACES, e.f) && C.TRACES[e.f].picks.includes(e.pick) && num(e.m) && e.m >= 0)) return false;
+    const L = s.lap;
+    if (!L || typeof L !== 'object' || !['m', 'job', 'home', 'ms', 'earned', 'yes', 'kept'].every((k) => num(L[k])) || L.m < 0 || L.m > s.month || L.kept < 0 || L.kept > s.kept.length) return false;
     if (!s.perks || !C.PERK_IDS.every((k) => num(s.perks[k]))) return false;
     if (s.trait != null && !C.TRAIT_IDS.includes(s.trait)) return false;
     if (s.sc !== C.SC_BASE && !C.SC_IDS.includes(s.sc)) return false;
@@ -4019,8 +4064,35 @@ const Art = (() => {
     if (S.fork) { setTimeout(openFork, reduceMotion ? 0 : 450); return; }
     if (wantCharge && C.canCharge(S)) { openCharge(); return; }
     wantCharge = false;
+    if (res.recap) showRecap(res.recap);
     schedule(reduceMotion || fast() ? spinMs() : 0);
   }
+
+  /* ---------- Итог пятилетки: лента поверх неба сцены ----------
+     Без кнопок и предложений, автоспин не останавливает. Показывается, только когда после месяца не открывается окно
+     (развилка, миллион, конец жизни, «Свой месяц»); если окно откроется, пока лента видна, она уходит.
+     Держится RECAP_MS реального времени на любой скорости: на ×8 пятилетка идёт ~13 с, лента не мелькает. */
+  const RECAP_MS = 4500;
+  const TRACE_NAME = { partner: 'свадьба', child: 'родился ребёнок', cat: 'кот', moto: 'мотоцикл', dacha: 'дача', grandchild: 'внук', sea: 'переезд к морю' };
+  const GREW = { kid: 'ребёнок пошёл в школу', teen: 'ребёнок стал подростком', adult: 'ребёнок вырос' };
+  let recapTimer = null;
+  function showRecap(r) {
+    if (menuOpen || storeOpen || autoOpen || modalOpen || forkOpen || chargeOpen || traitOpen || scOpen || adOpen) return;
+    const bits = [];
+    if (r.job != null) bits.push(C.JOBS[r.job].name);
+    if (r.home != null) bits.push(C.HOMES[r.home].name);
+    if (vehicleTier({ ms: r.ms }) > vehicleTier({ ms: r.ms0 })) bits.push(Art.VEHICLE_NAMES[vehicleTier({ ms: r.ms })]);
+    r.traces.forEach((k) => bits.push(TRACE_NAME[k]));
+    if (r.grew) bits.push(GREW[r.grew]);
+    if (r.yes > 0) bits.push(`развилок принято: ${r.yes}`);
+    const el = $('recap');
+    el.innerHTML = `<b>${r.from}–${r.to} лет · заработано ${money(r.earned)}</b><span>${esc(bits.length ? bits.join(' · ') : 'Тихая пятилетка: всё по-прежнему')}</span>`;
+    el.hidden = false;
+    clearTimeout(recapTimer);
+    recapTimer = setTimeout(hideRecap, RECAP_MS);
+  }
+  function hideRecap() { clearTimeout(recapTimer); $('recap').hidden = true; }
+  $('recap').addEventListener('click', hideRecap);
 
   function schedule(extra) {
     clearTimeout(timer);
@@ -4114,6 +4186,7 @@ const Art = (() => {
   /* ---------- Развилки ---------- */
   function openFork() {
     if (menuOpen || storeOpen) return;
+    hideRecap();
     const f = C.fork(S);
     if (!f) { schedule(); return; }
     forkOpen = true;
@@ -4222,6 +4295,7 @@ const Art = (() => {
   function openCharge() {
     wantCharge = false;
     if (!C.canCharge(S) || blocked()) return;
+    hideRecap();
     chargeOpen = true;
     clearTimeout(timer);
     $('chargeIcon').src = ICON.star;
@@ -4763,6 +4837,7 @@ const Art = (() => {
   let modalAction = null;
   let modalAlt = null, altKeeps = false;
   function openModal(o) {
+    hideRecap();
     modalOpen = true;
     clearTimeout(timer);
     $('modalArt').innerHTML = (o.art || []).map((k) => `<img src="${ICON[k]}" alt="">`).join('');

@@ -120,6 +120,28 @@ img, svg { display: block; }
 .tag.pop { animation: tagpop 0.5s cubic-bezier(0.3, 1.5, 0.5, 1); }
 @keyframes tagpop { 40% { transform: scale(1.22) rotate(-3deg); } }
 .fx { position: absolute; inset: 0; pointer-events: none; }
+/* Итог пятилетки: поверх неба, под кнопками сцены; вёрстку не двигает */
+.recap {
+  position: absolute;
+  top: 46px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: calc(100% - 24px);
+  padding: 6px 12px;
+  border-radius: 14px;
+  border: 2px solid var(--navy);
+  background: rgba(27, 31, 75, 0.9);
+  color: #fff;
+  font-size: 12.5px;
+  line-height: 1.25;
+  text-align: center;
+  cursor: pointer;
+  animation: recapin 0.35s ease-out;
+}
+.recap b { display: block; color: var(--yellow); font-weight: 900; }
+.recap span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; font-weight: 700; }
+@keyframes recapin { from { opacity: 0; transform: translate(-50%, -6px); } }
 .float {
   position: absolute;
   transform: translate(-50%, -100%);
@@ -673,6 +695,8 @@ img, svg { display: block; }
 @media (max-height: 700px) and (max-width: 919px) {
   .forecast { display: none; }
   .scene-wrap { height: 100px; }
+  .recap { top: 4px; left: 46px; right: 124px; transform: none; width: auto; max-width: none; padding: 3px 8px; font-size: 11px; animation: none; }
+  .recap span { -webkit-line-clamp: 2; }
   .titlebar { padding: 4px 12px; }
   .hud { padding: 6px 12px 8px; gap: 4px; }
   .money { font-size: 23px; }

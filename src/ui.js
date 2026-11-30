@@ -48,6 +48,8 @@
     if (!Number.isInteger(s.up.club) || s.up.club < 0 || s.up.club > C.UPGRADES.club.costs.length || (s.up.ref !== 0 && s.up.ref !== 1)) return false;
     if (!Array.isArray(s.lastForks) || !Array.isArray(s.flags.sets)) return false;
     if (!Array.isArray(s.kept) || !s.kept.every((e) => e && Object.prototype.hasOwnProperty.call(C.TRACES, e.f) && C.TRACES[e.f].picks.includes(e.pick) && num(e.m) && e.m >= 0)) return false;
+    const L = s.lap;
+    if (!L || typeof L !== 'object' || !['m', 'job', 'home', 'ms', 'earned', 'yes', 'kept'].every((k) => num(L[k])) || L.m < 0 || L.m > s.month || L.kept < 0 || L.kept > s.kept.length) return false;
     if (!s.perks || !C.PERK_IDS.every((k) => num(s.perks[k]))) return false;
     if (s.trait != null && !C.TRAIT_IDS.includes(s.trait)) return false;
     if (s.sc !== C.SC_BASE && !C.SC_IDS.includes(s.sc)) return false;
@@ -543,8 +545,35 @@
     if (S.fork) { setTimeout(openFork, reduceMotion ? 0 : 450); return; }
     if (wantCharge && C.canCharge(S)) { openCharge(); return; }
     wantCharge = false;
+    if (res.recap) showRecap(res.recap);
     schedule(reduceMotion || fast() ? spinMs() : 0);
   }
+
+  /* ---------- Итог пятилетки: лента поверх неба сцены ----------
+     Без кнопок и предложений, автоспин не останавливает. Показывается, только когда после месяца не открывается окно
+     (развилка, миллион, конец жизни, «Свой месяц»); если окно откроется, пока лента видна, она уходит.
+     Держится RECAP_MS реального времени на любой скорости: на ×8 пятилетка идёт ~13 с, лента не мелькает. */
+  const RECAP_MS = 4500;
+  const TRACE_NAME = { partner: 'свадьба', child: 'родился ребёнок', cat: 'кот', moto: 'мотоцикл', dacha: 'дача', grandchild: 'внук', sea: 'переезд к морю' };
+  const GREW = { kid: 'ребёнок пошёл в школу', teen: 'ребёнок стал подростком', adult: 'ребёнок вырос' };
+  let recapTimer = null;
+  function showRecap(r) {
+    if (menuOpen || storeOpen || autoOpen || modalOpen || forkOpen || chargeOpen || traitOpen || scOpen || adOpen) return;
+    const bits = [];
+    if (r.job != null) bits.push(C.JOBS[r.job].name);
+    if (r.home != null) bits.push(C.HOMES[r.home].name);
+    if (vehicleTier({ ms: r.ms }) > vehicleTier({ ms: r.ms0 })) bits.push(Art.VEHICLE_NAMES[vehicleTier({ ms: r.ms })]);
+    r.traces.forEach((k) => bits.push(TRACE_NAME[k]));
+    if (r.grew) bits.push(GREW[r.grew]);
+    if (r.yes > 0) bits.push(`развилок принято: ${r.yes}`);
+    const el = $('recap');
+    el.innerHTML = `<b>${r.from}–${r.to} лет · заработано ${money(r.earned)}</b><span>${esc(bits.length ? bits.join(' · ') : 'Тихая пятилетка: всё по-прежнему')}</span>`;
+    el.hidden = false;
+    clearTimeout(recapTimer);
+    recapTimer = setTimeout(hideRecap, RECAP_MS);
+  }
+  function hideRecap() { clearTimeout(recapTimer); $('recap').hidden = true; }
+  $('recap').addEventListener('click', hideRecap);
 
   function schedule(extra) {
     clearTimeout(timer);
@@ -638,6 +667,7 @@
   /* ---------- Развилки ---------- */
   function openFork() {
     if (menuOpen || storeOpen) return;
+    hideRecap();
     const f = C.fork(S);
     if (!f) { schedule(); return; }
     forkOpen = true;
@@ -746,6 +776,7 @@
   function openCharge() {
     wantCharge = false;
     if (!C.canCharge(S) || blocked()) return;
+    hideRecap();
     chargeOpen = true;
     clearTimeout(timer);
     $('chargeIcon').src = ICON.star;
@@ -1287,6 +1318,7 @@
   let modalAction = null;
   let modalAlt = null, altKeeps = false;
   function openModal(o) {
+    hideRecap();
     modalOpen = true;
     clearTimeout(timer);
     $('modalArt').innerHTML = (o.art || []).map((k) => `<img src="${ICON[k]}" alt="">`).join('');

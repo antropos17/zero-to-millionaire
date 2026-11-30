@@ -109,8 +109,26 @@ function autoCheck(s, rules, where) {
   old.v = 12; delete old.kept;
   old.story = [{ m: 90, k: 'fork', t: 'Свадьба', pick: 'yes', d: -500 }];
   const m = Core.migrate(old);
-  if (m.v !== 13 || !Array.isArray(m.kept) || m.kept.length || Object.keys(m).length !== Object.keys(s).length) note('миграция v12 → v13', JSON.stringify({ v: m.v, kept: m.kept }));
+  if (m.v !== 13 || !Array.isArray(m.kept) || m.kept.length || JSON.stringify(m.lap) !== JSON.stringify(s.lap) || Object.keys(m).length !== Object.keys(s).length) note('миграция v12 → v13', JSON.stringify({ v: m.v, kept: m.kept, lap: m.lap }));
 }
+let traced = 0;
+/* итог пятилетки: сводка ровно на 25, 30 … 65 лет, каждая с прошлого рубежа; заработок и следы по сводкам сходятся с итогом жизни */
+for (let i = 0; i < 40; i++) {
+  const rng = mulberry(4242 + i), s = Core.newState(null, 1, rng), got = [];
+  s.deck.chance += 6; /* больше развилок, чтобы следы появлялись */
+  while (s.status === 'playing') {
+    if (s.fork && !Core.choose(s, rng() < 0.6 ? 0 : 1, rng)) Core.choose(s, 1, rng);
+    const r = Core.spin(s, rng);
+    if (r && r.recap) got.push(r.recap);
+  }
+  /* ребёнок в сводке «вырос» не раньше, чем родился */
+  if (got.some((r) => r.grew && !s.kept.some((e) => e.f === 'child'))) note('сводка: ребёнок вырос без ребёнка', '');
+  const ages = got.map((r) => r.to).join(), froms = got.map((r) => r.from).join();
+  const earned = got.reduce((a, r) => a + r.earned, 0), kept = got.reduce((a, r) => a + r.traces.length, 0);
+  traced += kept;
+  if (ages !== '25,30,35,40,45,50,55,60,65' || froms !== '18,25,30,35,40,45,50,55,60' || earned !== s.earned || kept !== s.kept.length) note('итог пятилетки не сходится', JSON.stringify({ ages, froms, earned, total: s.earned, kept, n: s.kept.length }));
+}
+if (traced < 20) note('итог пятилетки: следов в проверке слишком мало', String(traced));
 let scLives = 0;
 let lives = 0, steps = 0, forks = 0, golds = 0, won = 0, lost = 0, retired = 0, maxMoney = 0;
 const N = +process.argv[2] || 1500;

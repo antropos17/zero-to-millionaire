@@ -277,8 +277,9 @@ const Core = (() => {
       flags: { debt: false, low: false, yes: 0, gold: 0, sets: [], quad: false },
       perks: P, life: life || 1,
       status: 'playing', peak: start, wonAt: null, won: null, earned: 0,
-      story: [], kept: [],
+      story: [], kept: [], lap: null,
     };
+    s.lap = lapOf(s);
     const scs = Array.isArray(scenarios) ? SC_IDS.filter((id) => scenarios.includes(id)) : [];
     if (scs.length) s.scOptions = [SC_BASE].concat(scs);
     /* со второй жизни сначала выбирается черта */
@@ -308,6 +309,7 @@ const Core = (() => {
     s.peak = Math.max(s.peak, s.money);
     note(s, 'start', { sc: id });
     if (s.money < 0) { s.flags.debt = true; note(s, 'debt'); }
+    s.lap = lapOf(s);
     return true;
   }
 
@@ -373,8 +375,9 @@ const Core = (() => {
     if (s && s.v === 10) { s.v = 11; if (s.up) { s.up.club = 0; s.up.ref = 0; } }
     /* до v12 не было Своего дела */
     if (s && s.v === 11) { s.v = 12; s.biz = 0; }
-    /* до v13 сцена не помнила развилок: старая жизнь следов не получает (по летописи не угадываем) */
-    if (s && s.v === 12) { s.v = 13; s.kept = []; }
+    /* до v13 сцена не помнила развилок: старая жизнь следов не получает (по летописи не угадываем);
+       итог пятилетки считается с момента загрузки и так и подписан: «с 37 до 40 лет» */
+    if (s && s.v === 12) { s.v = 13; s.kept = []; s.lap = s.flags ? lapOf(s) : null; }
     return s;
   }
 
@@ -1155,6 +1158,18 @@ const Core = (() => {
   };
   /* ребёнок растёт вместе с героем: малыш, школьник, подросток, взрослый */
   const childStage = (years) => (years < 3 ? 'baby' : years < 12 ? 'kid' : years < 18 ? 'teen' : 'adult');
+  /* Итог пятилетки: снимок на прошлом рубеже (25, 30 … лет) и что изменилось с него. Только вид, на игру не влияет */
+  const lapOf = (s) => ({ m: s.month, job: s.job, home: s.home, ms: s.ms, earned: s.earned, yes: s.flags.yes, kept: s.kept.length });
+  function recap(s) {
+    const L = s.lap, from = START_AGE + Math.floor(L.m / YEAR), to = age(s);
+    if (from >= to) return null;
+    const stageAt = (m) => { const e = s.kept.find((x) => x.f === 'child' && x.m <= m); return e ? childStage(Math.floor((m - e.m) / YEAR)) : null; };
+    const was = stageAt(L.m), now = stageAt(s.month);
+    return {
+      from, to, job: s.job > L.job ? s.job : null, home: s.home > L.home ? s.home : null, ms0: L.ms, ms: s.ms,
+      earned: s.earned - L.earned, yes: s.flags.yes - L.yes, traces: s.kept.slice(L.kept).map((e) => TRACES[e.f].k), grew: was && now !== was ? now : null,
+    };
+  }
   function traces(s) {
     const t = {};
     for (const e of s.kept || []) {
@@ -1387,6 +1402,9 @@ const Core = (() => {
     if (s.boost > 0) s.boost -= 1;
     const delta = s.money - before;
     if (delta > 0) s.earned += delta;
+    /* рубеж пятилетки: сводка для ленты и новый снимок (заработок за месяц рубежа уже в счёте) */
+    let lap = null;
+    if (age(s) !== yearBefore && age(s) >= 25 && age(s) % 5 === 0) { lap = s.lap ? recap(s) : null; s.lap = lapOf(s); }
     if (s.money > s.peak) s.peak = s.money;
     track(s);
     const milestone = bumpMilestone(s);
@@ -1397,7 +1415,7 @@ const Core = (() => {
     return {
       reels, combos: parts, combo: parts[0] || null, text: parts.length ? parts.map((x) => x.text).join('; ') : 'Обычный месяц',
       tone, delta, event, gain, pay, inc, biz, milestone, levelUps, chargeFull, mult, boosted: k > 1, million,
-      charged: !!(opts && opts.charged), birthday: age(s) !== yearBefore,
+      charged: !!(opts && opts.charged), birthday: age(s) !== yearBefore, recap: lap,
     };
   }
 
