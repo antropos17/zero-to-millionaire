@@ -2011,6 +2011,7 @@
     state: () => S,
     meta: () => JSON.parse(JSON.stringify(M)),
     refresh: () => { render(); save(); },
+    spinning: () => phase === 'spinning',
     autoLast: () => lastAuto.map((b) => b.kind),
     autoStep: () => { autoStep(); render(); },
     skip(n) {
