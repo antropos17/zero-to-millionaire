@@ -451,11 +451,68 @@ const Art = (() => {
     return s;
   }
 
+  /* ---------- Следы развилок (TRACES в core.js): близкие героя, кот, мотоцикл, дача ---------- */
+  const SKIN = '#F0C29A', SKIN_D = '#D9A47C';
+  /* Человечек попроще героя, ноги в (0, 0). kid: голова крупнее. long: длинные волосы */
+  function folk(o) {
+    const hs = o.kid ? 1.3 : 1;
+    let s = r(-8, -32, 7, 30, 3, o.legs) + r(1, -32, 7, 30, 3, o.legs) + r(-9.500, -3.400, 9, 3.400, 1.700, o.shoe) + r(0.5, -3.400, 9, 3.400, 1.700, o.shoe);
+    s += r(-15, -56, 6, 26, 3, o.topD) + r(9, -56, 6, 26, 3, o.topD) + c(-12, -29.500, 3, SKIN) + c(12, -29.500, 3, SKIN);
+    s += p('M-10 -54q0 -5 5 -5h10q5 0 5 5v22h-20z', o.top) + r(5, -58, 3, 25, 1.500, N, 'opacity=".08"') + r(-2.600, -62, 5.200, 5, 1.500, SKIN_D);
+    /* голова: координаты от шеи */
+    let h = o.long ? p('M-9.600 -10q0 -11 9.600 -11t9.600 11v11q-4.600 2.400 -9.600 2.400t-9.600 -2.400z', o.hair) : '';
+    h += c(0, -10, 9, SKIN) + p('M-9.400 -11q0 -9.600 9.400 -9.600t9.400 9.600q-3.400 -4.600 -9.400 -4.600t-9.400 4.600z', o.hair);
+    h += c(-3.200, -9.200, 1.150, N) + c(3.200, -9.200, 1.150, N) + e(-5.600, -6.200, 1.700, 1, '#FF9EC0', 'opacity=".6"') + e(5.600, -6.200, 1.700, 1, '#FF9EC0', 'opacity=".6"') + l('M-2.600 -5.200q2.600 1.900 5.200 0', '#A8503F', 1.100);
+    return s + `<g transform="translate(0 -60) scale(${hs})">${h}</g>`;
+  }
+  function pram() {
+    return c(-8, -3.500, 3.500, IRON) + c(8, -3.500, 3.500, IRON) + c(-8, -3.500, 1.300, '#C5CCDD') + c(8, -3.500, 1.300, '#C5CCDD') + l('M13 -15l5 -8h3', IRON, 1.600)
+      + c(3, -17.500, 4.200, SKIN) + p('M-1.200 -18.500q0 -4.200 4.200 -4.200t4.200 4.200q-1.600 -1.800 -4.200 -1.800t-4.200 1.800z', '#4A3226') + px([[4.200, -17.600, 1, 1, N], [6, -17.600, 1, 1, N]])
+      + p('M-13 -16h26q0 9 -9 9h-8q-9 0 -9 -9z', '#4D7BF3') + p('M-13 -16q0 -11 11 -12v12z', '#2B86D1') + r(-11, -15, 22, 1.600, 0.8, '#fff', 'opacity=".35"');
+  }
+  function cat() {
+    return l('M-5 -2q-9 1 -7 -9', '#D8742A', 2.600) + e(0, -6, 6.500, 6, '#F0943A') + l('M-3 -10q2 2.200 0 4.400M0 -11q2 2.200 0 4.400', '#D8742A', 1)
+      + p('M1.200 -17l1 -5.500 3.400 3.800z', '#F0943A') + p('M6.600 -18.700l3.400 -3.800 1 5.500z', '#F0943A') + c(5.800, -14, 5, '#F0943A')
+      + e(2, -1, 2, 1.300, '#F7B25C') + e(6, -1, 2, 1.300, '#F7B25C') + px([[3.600, -15.200, 1.100, 1.300, N], [7.300, -15.200, 1.100, 1.300, N], [5.300, -12.800, 1.200, 0.9, '#FF7FA5']]);
+  }
+  function moto() {
+    const wheel = (x) => c(x, -7, 7, IRON) + c(x, -7, 3, '#C5CCDD') + c(x, -7, 1, IRON);
+    return r(-24, -11.500, 13, 2.600, 1.300, '#C5CCDD') + wheel(-17) + wheel(17) + l('M-17 -7l9 -9h15l10 9', IRON, 2.200) + l('M17 -7l-5 -15l-4 -2', IRON, 2.200)
+      + p('M-10 -15q2 -8 10 -8h6q5 0 6 5l-2 4h-18z', '#F0503C') + r(-3, -21, 9, 2, 1, '#fff', 'opacity=".4"') + r(-15, -19.500, 13, 3.600, 1.800, N) + r(6, -26, 7, 2.200, 1.100, N) + c(14.500, -17, 2.200, WARM);
+  }
+  /* Близкие на сцене. t: что рисовать (Core.traces), age: возраст героя (седина у партнёра), fresh: какие следы появились сейчас.
+     front: false — задний ряд справа за героем (рисуется до него), true — передний ряд у его ног и кот у дома (после героя). */
+  function kin(t, age, fresh, front) {
+    const hair = age < 45 ? '#7A4A2A' : age < 57 ? '#8E8E9A' : '#E4E4EA';
+    const at = (k, x, y, sc, svg) => `<g transform="translate(${x} ${y}) scale(${sc})"><g class="${fresh && fresh.has(k) ? 'pop' : ''}">${svg}</g></g>`;
+    let s = '';
+    if (!front) {
+      if (t.partner) s += at('partner', 365, 156, 0.78, folk({ top: '#B38BE0', topD: '#8E5BD6', legs: DARK, shoe: '#7A4A2A', hair, long: true }));
+      if (t.child === 'teen') s += at('child', 383, 158, 0.6, folk({ top: '#2FB36D', topD: '#22905A', legs: '#4A66B0', shoe: '#FFFFFF', hair: '#4A3226' }));
+      if (t.child === 'adult') s += at('child', 383, 157, 0.72, folk({ top: '#4D7BF3', topD: '#3B63CF', legs: '#2B3157', shoe: '#7A4A2A', hair: '#4A3226' }));
+      return s;
+    }
+    if (t.cat) s += at('cat', 15, 180, 0.72, cat());
+    if (t.moto) s += at('moto', 329, 180, 0.62, moto());
+    if (t.child === 'baby') s += at('child', 357, 177, 0.8, pram());
+    if (t.child === 'kid') s += at('child', 356, 177, 0.42, folk({ top: '#FFD23F', topD: '#E0A800', legs: '#4A66B0', shoe: '#F0503C', hair: '#4A3226', kid: true }));
+    if (t.grandchild) s += at('grandchild', 372, 178, 0.38, folk({ top: '#FF8A6B', topD: '#F0503C', legs: '#33437A', shoe: '#FFFFFF', hair: '#7A4A2A', kid: true }));
+    return s;
+  }
+  /* Дача: домик с забором на своём холме за транспортом. Холм цвета currentColor: интерфейс красит его как ближний холм */
+  function dacha() {
+    const s = p('M-54 46Q-26 1 0 1T56 46z', 'currentColor') + r(-24, -5, 48, 1.200, 0.6, '#F7F1E3') + l('M-23 0v-6M-18 0v-6M-13 0v-6M13 0v-6M18 0v-6M23 0v-6', '#F7F1E3', 1.100)
+      + l('M27 0v-9', '#8A5A3B', 2) + c(27, -13, 6, '#46B158') + px([[24, -15, 1.800, 1.800, '#F0503C'], [28.500, -12, 1.800, 1.800, '#F0503C']])
+      + r(6, -21, 3, 7, 0.5, '#8A5A3B') + r(-11, -12, 22, 12, 1, '#C99A5B') + r(-11, -12, 22, 12, 1, 'url(#pWood)') + p('M-14 -11l14 -10 14 10z', '#C8402F')
+      + r(-7, -9, 6, 5, 0.6, WARM) + r(3, -8, 4.400, 8, 0.6, '#8A5A3B') + c(-16, -2, 3, '#46B158') + c(-20, -1.500, 2.400, '#3B9E4B');
+    return `<g transform="translate(276 93)">${s}</g>`;
+  }
+
   /* Где и в каком масштабе стоит транспорт: машина длиной примерно в два роста человека, как в жизни */
   const VEHICLE_PLACE = [null, { x: 228, s: 1.33 }, { x: 168, s: 1.92 }, { x: 166, s: 1.92 }, { x: 164, s: 1.92 }, { x: 164, s: 1.92 }, { x: 162, s: 1.92 }];
   const VEHICLE_NAMES = ['', 'Велосипед', 'Старая малолитражка', 'Седан', 'Внедорожник', 'Спорткар', 'Суперкар'];
   return {
-    defs, palm, tree, coins, weather, backdrop, person,
+    defs, palm, tree, coins, weather, backdrop, person, kin, dacha,
     home: (i, style) => restyle(HOMES[i](), HOME_STYLES[style] && HOME_STYLES[style][i]),
     vehicle: (i) => `<g transform="translate(${VEHICLE_PLACE[i].x} 169) scale(${VEHICLE_PLACE[i].s})"><g>${VEHICLES[i]()}</g></g>`,
     VEHICLE_NAMES,

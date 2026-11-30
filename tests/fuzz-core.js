@@ -87,7 +87,7 @@ function autoCheck(s, rules, where) {
   const s = Core.newState(), old = JSON.parse(JSON.stringify(s));
   old.v = 10; delete old.up.club; delete old.up.ref; delete old.biz;
   const m = Core.migrate(old);
-  if (m.v !== 12 || m.up.club !== 0 || m.up.ref !== 0 || JSON.stringify(Object.assign({}, s, m)) !== JSON.stringify(s)) note('миграция v10 → v11', JSON.stringify(m.up));
+  if (m.v !== 13 || m.up.club !== 0 || m.up.ref !== 0 || JSON.stringify(Object.assign({}, s, m)) !== JSON.stringify(s)) note('миграция v10 → v11', JSON.stringify(m.up));
   const f = Core.newState(); f.money = 1e6;
   for (let i = 0; i < 4; i++) if (!Core.act(f, 'up:club')) note('Клуб не покупается', String(i));
   if (Core.act(f, 'up:club') || f.network !== Core.CLUB_NET * 4) note('Клуб: уровней или связей не столько', `${f.up.club}/${f.network}`);
@@ -97,11 +97,19 @@ function autoCheck(s, rules, where) {
   const s = Core.newState(), old = JSON.parse(JSON.stringify(s));
   old.v = 11; delete old.biz;
   const m = Core.migrate(old);
-  if (m.v !== 12 || m.biz !== 0 || JSON.stringify(Object.assign({}, s, m)) !== JSON.stringify(s) || Object.keys(m).length !== Object.keys(s).length) note('миграция v11 → v12', JSON.stringify({ v: m.v, biz: m.biz }));
+  if (m.v !== 13 || m.biz !== 0 || JSON.stringify(Object.assign({}, s, m)) !== JSON.stringify(s) || Object.keys(m).length !== Object.keys(s).length) note('миграция v11 → v12', JSON.stringify({ v: m.v, biz: m.biz }));
   const f = Core.newState(); f.money = 1e6;
   for (let i = 0; i < Core.BIZ.length; i++) if (!Core.act(f, 'biz')) note('дело не покупается', String(i));
   if (Core.act(f, 'biz') || f.biz !== Core.BIZ.length || Core.costOf(f, 'biz') !== null) note('дело: ступеней не столько', String(f.biz));
   if (f.money !== 1e6 - Core.BIZ.reduce((a, b) => a + b.cost, 0)) note('дело: цены списаны не так', String(f.money));
+}
+/* миграция v12 → v13: старая жизнь получает пустой список следов, остальное не меняется */
+{
+  const s = Core.newState(), old = JSON.parse(JSON.stringify(s));
+  old.v = 12; delete old.kept;
+  old.story = [{ m: 90, k: 'fork', t: 'Свадьба', pick: 'yes', d: -500 }];
+  const m = Core.migrate(old);
+  if (m.v !== 13 || !Array.isArray(m.kept) || m.kept.length || Object.keys(m).length !== Object.keys(s).length) note('миграция v12 → v13', JSON.stringify({ v: m.v, kept: m.kept }));
 }
 let scLives = 0;
 let lives = 0, steps = 0, forks = 0, golds = 0, won = 0, lost = 0, retired = 0, maxMoney = 0;

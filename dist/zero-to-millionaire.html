@@ -242,6 +242,7 @@ img, svg { display: block; }
 }
 #home.pop > g { transform-box: fill-box; transform-origin: 50% 100%; animation: homepop 0.6s cubic-bezier(0.3, 1.4, 0.5, 1); }
 #tree { transform-box: view-box; transform-origin: 370px 141px; animation: sway 5.5s ease-in-out infinite; }
+#kin .pop, #kinFront .pop { transform-box: fill-box; transform-origin: 50% 100%; animation: homepop 0.6s cubic-bezier(0.3, 1.4, 0.5, 1); }
 #vehicle.pop > g > g { transform-box: fill-box; transform-origin: 50% 100%; animation: homepop 0.6s cubic-bezier(0.3, 1.4, 0.5, 1); }
 #backdrop .lights { opacity: var(--lit, 0); transition: opacity 1.2s; }
 #scene .boat { animation: boat 11s ease-in-out infinite alternate; }
@@ -1574,7 +1575,7 @@ const Core = (() => {
   function newState(perks, life, rng, scenarios) {
     const P = normPerks(perks), start = PERKS.cash.vals[P.cash];
     const s = {
-      v: 12,
+      v: 13,
       money: start, month: 0, job: 0, skill: 0, health: 100, network: PERKS.ties.vals[P.ties],
       home: 0, assets: 0, biz: 0,
       deck: Object.assign({}, START_DECK, { study: START_DECK.study + P.school, wild: P.joker }),
@@ -1588,7 +1589,7 @@ const Core = (() => {
       flags: { debt: false, low: false, yes: 0, gold: 0, sets: [], quad: false },
       perks: P, life: life || 1,
       status: 'playing', peak: start, wonAt: null, won: null, earned: 0,
-      story: [],
+      story: [], kept: [],
     };
     const scs = Array.isArray(scenarios) ? SC_IDS.filter((id) => scenarios.includes(id)) : [];
     if (scs.length) s.scOptions = [SC_BASE].concat(scs);
@@ -1684,6 +1685,8 @@ const Core = (() => {
     if (s && s.v === 10) { s.v = 11; if (s.up) { s.up.club = 0; s.up.ref = 0; } }
     /* до v12 не было Своего дела */
     if (s && s.v === 11) { s.v = 12; s.biz = 0; }
+    /* до v13 сцена не помнила развилок: старая жизнь следов не получает (по летописи не угадываем) */
+    if (s && s.v === 12) { s.v = 13; s.kept = []; }
     return s;
   }
 
@@ -2451,6 +2454,28 @@ const Core = (() => {
   };
   const FORK_IDS = Object.keys(FORKS);
 
+  /* Следы развилок на сцене: какие варианты оставляют что-то в жизни героя (золотой считается первым, «a»).
+     Отказ и потеря следа не оставляют. Рисунок — Art.kin (art.js), что рисовать — traces(s). */
+  const TRACES = {
+    wedding: { k: 'partner', picks: ['a', 'b'] },
+    child: { k: 'child', picks: ['a', 'b'] },
+    kitten: { k: 'cat', picks: ['a'] },
+    midlife: { k: 'moto', picks: ['a'] },
+    dacha: { k: 'dacha', picks: ['a'] },
+    grandchild: { k: 'grandchild', picks: ['a'] },
+    abroad: { k: 'sea', picks: ['a'] },
+  };
+  /* ребёнок растёт вместе с героем: малыш, школьник, подросток, взрослый */
+  const childStage = (years) => (years < 3 ? 'baby' : years < 12 ? 'kid' : years < 18 ? 'teen' : 'adult');
+  function traces(s) {
+    const t = {};
+    for (const e of s.kept || []) {
+      const k = TRACES[e.f] && TRACES[e.f].k;
+      if (k) t[k] = k === 'child' ? childStage(Math.floor((s.month - e.m) / YEAR)) : true;
+    }
+    return t;
+  }
+
   function forkAllowed(s, id) {
     const f = FORKS[id], a = age(s);
     if (f.ages && (a < f.ages[0] || a > f.ages[1])) return false;
@@ -2555,6 +2580,8 @@ const Core = (() => {
     const keep = s.lastForks.filter((x) => x[0] === '!'), tail = s.lastForks.filter((x) => x[0] !== '!').slice(-4);
     s.lastForks = keep.concat(tail);
     s.fork = null;
+    const pick = isGold || idx === 0 ? 'a' : 'b';
+    if (TRACES[id] && TRACES[id].picks.includes(pick)) s.kept.push({ f: id, pick, m: s.month });
     if (idx === 0 || isGold) s.flags.yes += 1;
     if (isGold) s.flags.gold += 1;
     const delta = s.money - before;
@@ -2912,7 +2939,7 @@ const Core = (() => {
     evaluate, normPerks, perkCost, lifePoints, retire, boostReady, startBoost, TRAITS, TRAIT_IDS, GOALS, CARD_NAME,
     CHARGE_MAX, LEVELED, XP_LEVELS, LEVEL_MULT, REEL4_COST, UPGRADES, UP_IDS, MULT_TABLES, CHARGE_NEED, INSURE_CUT, MINT_BONUS, SICK_CUT, GOLD_LUCK,
     chargeMax, multTable, multMean, upCost, NET_UP_IDS, CLUB_NET, REF_PCT, REF_CAP, jobNeed, BIZ, BIZ_JOB_PCT, bizIncome,
-    migrate, reelCount, level, effect, canCharge, chargedReels, deckSize, addCost, removeCost, pickTrait, forkAllowed,
+    migrate, TRACES, traces, reelCount, level, effect, canCharge, chargedReels, deckSize, addCost, removeCost, pickTrait, forkAllowed,
     newState, age, monthsLeft, weights, odds, healthFactor, incomeMult, baseSalary, salary, luck, passive, assetIncome,
     healthDecay, rollReels, resolve, spin, expected, fork, choose, act, setFocus, check,
     gymCost, homeCost, assetCost, reelCost, bizCost, nextJob, costOf, goalsMet, goalLost, MIN_CARDS, chronicle,
@@ -3379,11 +3406,68 @@ const Art = (() => {
     return s;
   }
 
+  /* ---------- Следы развилок (TRACES в core.js): близкие героя, кот, мотоцикл, дача ---------- */
+  const SKIN = '#F0C29A', SKIN_D = '#D9A47C';
+  /* Человечек попроще героя, ноги в (0, 0). kid: голова крупнее. long: длинные волосы */
+  function folk(o) {
+    const hs = o.kid ? 1.3 : 1;
+    let s = r(-8, -32, 7, 30, 3, o.legs) + r(1, -32, 7, 30, 3, o.legs) + r(-9.500, -3.400, 9, 3.400, 1.700, o.shoe) + r(0.5, -3.400, 9, 3.400, 1.700, o.shoe);
+    s += r(-15, -56, 6, 26, 3, o.topD) + r(9, -56, 6, 26, 3, o.topD) + c(-12, -29.500, 3, SKIN) + c(12, -29.500, 3, SKIN);
+    s += p('M-10 -54q0 -5 5 -5h10q5 0 5 5v22h-20z', o.top) + r(5, -58, 3, 25, 1.500, N, 'opacity=".08"') + r(-2.600, -62, 5.200, 5, 1.500, SKIN_D);
+    /* голова: координаты от шеи */
+    let h = o.long ? p('M-9.600 -10q0 -11 9.600 -11t9.600 11v11q-4.600 2.400 -9.600 2.400t-9.600 -2.400z', o.hair) : '';
+    h += c(0, -10, 9, SKIN) + p('M-9.400 -11q0 -9.600 9.400 -9.600t9.400 9.600q-3.400 -4.600 -9.400 -4.600t-9.400 4.600z', o.hair);
+    h += c(-3.200, -9.200, 1.150, N) + c(3.200, -9.200, 1.150, N) + e(-5.600, -6.200, 1.700, 1, '#FF9EC0', 'opacity=".6"') + e(5.600, -6.200, 1.700, 1, '#FF9EC0', 'opacity=".6"') + l('M-2.600 -5.200q2.600 1.900 5.200 0', '#A8503F', 1.100);
+    return s + `<g transform="translate(0 -60) scale(${hs})">${h}</g>`;
+  }
+  function pram() {
+    return c(-8, -3.500, 3.500, IRON) + c(8, -3.500, 3.500, IRON) + c(-8, -3.500, 1.300, '#C5CCDD') + c(8, -3.500, 1.300, '#C5CCDD') + l('M13 -15l5 -8h3', IRON, 1.600)
+      + c(3, -17.500, 4.200, SKIN) + p('M-1.200 -18.500q0 -4.200 4.200 -4.200t4.200 4.200q-1.600 -1.800 -4.200 -1.800t-4.200 1.800z', '#4A3226') + px([[4.200, -17.600, 1, 1, N], [6, -17.600, 1, 1, N]])
+      + p('M-13 -16h26q0 9 -9 9h-8q-9 0 -9 -9z', '#4D7BF3') + p('M-13 -16q0 -11 11 -12v12z', '#2B86D1') + r(-11, -15, 22, 1.600, 0.8, '#fff', 'opacity=".35"');
+  }
+  function cat() {
+    return l('M-5 -2q-9 1 -7 -9', '#D8742A', 2.600) + e(0, -6, 6.500, 6, '#F0943A') + l('M-3 -10q2 2.200 0 4.400M0 -11q2 2.200 0 4.400', '#D8742A', 1)
+      + p('M1.200 -17l1 -5.500 3.400 3.800z', '#F0943A') + p('M6.600 -18.700l3.400 -3.800 1 5.500z', '#F0943A') + c(5.800, -14, 5, '#F0943A')
+      + e(2, -1, 2, 1.300, '#F7B25C') + e(6, -1, 2, 1.300, '#F7B25C') + px([[3.600, -15.200, 1.100, 1.300, N], [7.300, -15.200, 1.100, 1.300, N], [5.300, -12.800, 1.200, 0.9, '#FF7FA5']]);
+  }
+  function moto() {
+    const wheel = (x) => c(x, -7, 7, IRON) + c(x, -7, 3, '#C5CCDD') + c(x, -7, 1, IRON);
+    return r(-24, -11.500, 13, 2.600, 1.300, '#C5CCDD') + wheel(-17) + wheel(17) + l('M-17 -7l9 -9h15l10 9', IRON, 2.200) + l('M17 -7l-5 -15l-4 -2', IRON, 2.200)
+      + p('M-10 -15q2 -8 10 -8h6q5 0 6 5l-2 4h-18z', '#F0503C') + r(-3, -21, 9, 2, 1, '#fff', 'opacity=".4"') + r(-15, -19.500, 13, 3.600, 1.800, N) + r(6, -26, 7, 2.200, 1.100, N) + c(14.500, -17, 2.200, WARM);
+  }
+  /* Близкие на сцене. t: что рисовать (Core.traces), age: возраст героя (седина у партнёра), fresh: какие следы появились сейчас.
+     front: false — задний ряд справа за героем (рисуется до него), true — передний ряд у его ног и кот у дома (после героя). */
+  function kin(t, age, fresh, front) {
+    const hair = age < 45 ? '#7A4A2A' : age < 57 ? '#8E8E9A' : '#E4E4EA';
+    const at = (k, x, y, sc, svg) => `<g transform="translate(${x} ${y}) scale(${sc})"><g class="${fresh && fresh.has(k) ? 'pop' : ''}">${svg}</g></g>`;
+    let s = '';
+    if (!front) {
+      if (t.partner) s += at('partner', 365, 156, 0.78, folk({ top: '#B38BE0', topD: '#8E5BD6', legs: DARK, shoe: '#7A4A2A', hair, long: true }));
+      if (t.child === 'teen') s += at('child', 383, 158, 0.6, folk({ top: '#2FB36D', topD: '#22905A', legs: '#4A66B0', shoe: '#FFFFFF', hair: '#4A3226' }));
+      if (t.child === 'adult') s += at('child', 383, 157, 0.72, folk({ top: '#4D7BF3', topD: '#3B63CF', legs: '#2B3157', shoe: '#7A4A2A', hair: '#4A3226' }));
+      return s;
+    }
+    if (t.cat) s += at('cat', 15, 180, 0.72, cat());
+    if (t.moto) s += at('moto', 329, 180, 0.62, moto());
+    if (t.child === 'baby') s += at('child', 357, 177, 0.8, pram());
+    if (t.child === 'kid') s += at('child', 356, 177, 0.42, folk({ top: '#FFD23F', topD: '#E0A800', legs: '#4A66B0', shoe: '#F0503C', hair: '#4A3226', kid: true }));
+    if (t.grandchild) s += at('grandchild', 372, 178, 0.38, folk({ top: '#FF8A6B', topD: '#F0503C', legs: '#33437A', shoe: '#FFFFFF', hair: '#7A4A2A', kid: true }));
+    return s;
+  }
+  /* Дача: домик с забором на своём холме за транспортом. Холм цвета currentColor: интерфейс красит его как ближний холм */
+  function dacha() {
+    const s = p('M-54 46Q-26 1 0 1T56 46z', 'currentColor') + r(-24, -5, 48, 1.200, 0.6, '#F7F1E3') + l('M-23 0v-6M-18 0v-6M-13 0v-6M13 0v-6M18 0v-6M23 0v-6', '#F7F1E3', 1.100)
+      + l('M27 0v-9', '#8A5A3B', 2) + c(27, -13, 6, '#46B158') + px([[24, -15, 1.800, 1.800, '#F0503C'], [28.500, -12, 1.800, 1.800, '#F0503C']])
+      + r(6, -21, 3, 7, 0.5, '#8A5A3B') + r(-11, -12, 22, 12, 1, '#C99A5B') + r(-11, -12, 22, 12, 1, 'url(#pWood)') + p('M-14 -11l14 -10 14 10z', '#C8402F')
+      + r(-7, -9, 6, 5, 0.6, WARM) + r(3, -8, 4.400, 8, 0.6, '#8A5A3B') + c(-16, -2, 3, '#46B158') + c(-20, -1.500, 2.400, '#3B9E4B');
+    return `<g transform="translate(276 93)">${s}</g>`;
+  }
+
   /* Где и в каком масштабе стоит транспорт: машина длиной примерно в два роста человека, как в жизни */
   const VEHICLE_PLACE = [null, { x: 228, s: 1.33 }, { x: 168, s: 1.92 }, { x: 166, s: 1.92 }, { x: 164, s: 1.92 }, { x: 164, s: 1.92 }, { x: 162, s: 1.92 }];
   const VEHICLE_NAMES = ['', 'Велосипед', 'Старая малолитражка', 'Седан', 'Внедорожник', 'Спорткар', 'Суперкар'];
   return {
-    defs, palm, tree, coins, weather, backdrop, person,
+    defs, palm, tree, coins, weather, backdrop, person, kin, dacha,
     home: (i, style) => restyle(HOMES[i](), HOME_STYLES[style] && HOME_STYLES[style][i]),
     vehicle: (i) => `<g transform="translate(${VEHICLE_PLACE[i].x} 169) scale(${VEHICLE_PLACE[i].s})"><g>${VEHICLES[i]()}</g></g>`,
     VEHICLE_NAMES,
@@ -3425,7 +3509,7 @@ const Art = (() => {
   let M = freshMeta();
 
   function validState(s) {
-    if (!s || s.v !== 12) return false;
+    if (!s || s.v !== 13) return false;
     if (!Array.isArray(s.story) || !s.story.every((e) => e && typeof e === 'object' && typeof e.m === 'number' && isFinite(e.m) && typeof e.k === 'string')) return false;
     const nums = ['money', 'month', 'job', 'skill', 'health', 'network', 'home', 'assets', 'billsCut', 'cut', 'ms', 'life', 'peak', 'earned', 'charge', 'boost', 'boostAt', 'ads', 'starAt', 'saleAt'];
     const num = (v) => typeof v === 'number' && isFinite(v);
@@ -3439,6 +3523,7 @@ const Art = (() => {
     if (!Number.isInteger(s.biz) || s.biz < 0 || s.biz > C.BIZ.length) return false;
     if (!Number.isInteger(s.up.club) || s.up.club < 0 || s.up.club > C.UPGRADES.club.costs.length || (s.up.ref !== 0 && s.up.ref !== 1)) return false;
     if (!Array.isArray(s.lastForks) || !Array.isArray(s.flags.sets)) return false;
+    if (!Array.isArray(s.kept) || !s.kept.every((e) => e && Object.prototype.hasOwnProperty.call(C.TRACES, e.f) && C.TRACES[e.f].picks.includes(e.pick) && num(e.m) && e.m >= 0)) return false;
     if (!s.perks || !C.PERK_IDS.every((k) => num(s.perks[k]))) return false;
     if (s.trait != null && !C.TRAIT_IDS.includes(s.trait)) return false;
     if (s.sc !== C.SC_BASE && !C.SC_IDS.includes(s.sc)) return false;
@@ -3563,6 +3648,7 @@ const Art = (() => {
     ${cloud(34, 80, -10, 1)}${cloud(58, 110, -60, 0.7)}${cloud(24, 95, -75, 0.85)}
     <path id="hillFar" d="M0 126 Q55 94 120 116 T250 104 T400 114 V180 H0Z"/>
     <g id="backdrop"></g>
+    <g id="far"></g>
     <path id="hillNear" d="M0 136 Q90 114 190 132 T400 124 V180 H0Z"/>
     <path id="ground" d="M0 142 Q200 130 400 142 V180 H0Z"/>
     <path id="groundPath" d="M0 166 Q200 154 400 166 V180 H0Z" fill="#fff" opacity=".22"/>
@@ -3570,14 +3656,16 @@ const Art = (() => {
     <g id="tree"></g>
     <g id="vehicle"></g>
     <g id="coins"></g>
+    <g id="kin"></g>
     <g id="char" transform="translate(329 161) scale(0.88)"><ellipse cx="0" cy="1" rx="15" ry="3.400" fill="#1B1F4B" opacity=".18"/><g id="charBody" class="body"></g><g id="charTag"></g></g>
+    <g id="kinFront"></g>
     <g id="weather"></g>`;
   const el = (id) => scene.querySelector('#' + id);
   const coinCount = (s) => (s.money < 100 ? 0 : Math.min(5, Math.floor(Math.log10(s.money)) - 1));
   /* транспорт на сцене растёт вместе с рубежами по деньгам: это только вид */
   const vehicleTier = (s) => Math.min(6, s.ms);
 
-  let lastDrawnMonth = 0, homeLevel = -1;
+  let lastDrawnMonth = 0, homeLevel = -1, kinWas = null;
   const keys = {};
   function part(id, key, build) {
     if (keys[id] === key) return false;
@@ -3588,7 +3676,9 @@ const Art = (() => {
   function drawScene(firstTime) {
     const s = S;
     const f = Math.min(1, s.month / C.TOTAL);
-    const villa = s.home === 5;
+    /* следы развилок (Core.traces); переезд к морю выглядит как вилла: море, пальма, без снега */
+    const tr = C.traces(s);
+    const villa = s.home === 5 || !!tr.sea;
     const season = Math.floor((s.month % 12) / 3);
     const sky = skyAt(f);
     el('sky0').setAttribute('stop-color', sky[0]);
@@ -3602,7 +3692,9 @@ const Art = (() => {
     el('sunDisc').setAttribute('fill', mix('#FFE889', '#FF9A5C', late));
     const ground = villa ? '#F0DDA6' : ['#8FD66B', '#6CC455', '#D6B85A', '#EEF3FA'][season];
     el('ground').setAttribute('fill', ground);
-    el('hillNear').setAttribute('fill', villa ? mix('#F0DDA6', '#C9A86A', 0.4) : mix(ground, '#2F7A5A', season === 3 ? 0.18 : 0.32));
+    const near = villa ? mix('#F0DDA6', '#C9A86A', 0.4) : mix(ground, '#2F7A5A', season === 3 ? 0.18 : 0.32);
+    el('hillNear').setAttribute('fill', near);
+    el('far').style.color = near;
     el('hillFar').setAttribute('fill', mix(sky[1], '#5B7FB0', 0.5));
     el('hillNear').style.display = villa ? 'none' : '';
 
@@ -3622,6 +3714,14 @@ const Art = (() => {
     part('tree', villa ? 'palm' : 't' + season, () => (villa ? Art.palm(366, 142, 58, 'fade') : Art.tree(season)));
     part('coins', 'c' + coinCount(s), () => Art.coins(coinCount(s)));
     const a = C.age(s);
+    part('far', tr.dacha ? 'dacha' : '', () => (tr.dacha ? Art.dacha() : ''));
+    /* новый след или подросший ребёнок появляются с той же «пружинкой», что дом и транспорт */
+    const kinNow = Object.keys(tr).filter((k) => k !== 'sea' && k !== 'dacha').map((k) => k + ':' + tr[k]);
+    const fresh = new Set(firstTime || !kinWas ? [] : kinNow.filter((x) => !kinWas.includes(x)).map((x) => x.split(':')[0]));
+    const kinKey = kinNow.join() + '|' + (a < 45 ? 0 : a < 57 ? 1 : 2);
+    part('kin', kinKey, () => Art.kin(tr, a, fresh, false));
+    part('kinFront', kinKey, () => Art.kin(tr, a, fresh, true));
+    kinWas = kinNow;
     part('charBody', [s.job, a < 45 ? 0 : a < 57 ? 1 : 2, s.health < 25 ? 0 : s.health < 50 ? 1 : 2, L.hero].join(), () => Art.person({ job: s.job, age: a, health: s.health, look: L.hero }));
     part('charTag', s.money < 0 ? 'debt' : 'ok', () => (s.money < 0 ? '<rect x="-16" y="-104" width="32" height="15" rx="7.500" fill="#F0503C"/><text x="0" y="-93" text-anchor="middle" font-family="Nunito, sans-serif" font-weight="900" font-size="9.500" fill="#fff">долг</text>' : ''));
     part('weather', villa ? 'none' : season === 3 ? 'snow' : season === 2 ? 'leaves' : 'none', () => Art.weather(villa ? '' : season === 3 ? 'snow' : season === 2 ? 'leaves' : ''));
