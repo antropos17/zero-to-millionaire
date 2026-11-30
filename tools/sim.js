@@ -41,7 +41,7 @@ const policies = {
         .filter((o) => o[1] != null && s.money >= o[1] * 2).sort((a, b) => a[1] - b[1]);
       if (opts.length) Core.act(s, opts[0][0]);
     },
-    fork(s, f) { return ['overtime', 'sidejob', 'mentor', 'conference', 'hackathon', 'freecourse', 'nightshift', 'taxrefund', 'wedding', 'kitten', 'speaker', 'mentoring', 'heart', 'wallet'].includes(f.id) && f.options[0].enabled && s.health > 45 ? 0 : 1; },
+    fork(s, f) { return ['overtime', 'sidejob', 'mentor', 'conference', 'hackathon', 'freecourse', 'nightshift', 'taxrefund', 'wedding', 'kitten', 'speaker', 'mentoring', 'heart', 'wallet', 'secondedu', 'hobby', 'band'].includes(f.id) && f.options[0].enabled && s.health > 45 ? 0 : 1; },
     charge: (s) => s.focus,
     trait: (opts) => opts[0],
   },
@@ -91,10 +91,11 @@ const policies = {
       if (id === 'startup') return L >= 5 ? 0 : 1;
       if (id === 'crypto') return L >= 12 ? 0 : 1;
       if (id === 'insider' || id === 'cafe') return L >= 8 ? 0 : 1;
-      if (['overtime', 'sidejob', 'blog', 'nightshift', 'hackathon', 'freecourse', 'speaker', 'mentoring', 'taxrefund'].includes(id)) return s.health > 55 ? 0 : 1;
-      if (['mentor', 'mba', 'sale90', 'vacancy'].includes(id)) return Core.nextJob(s) && Core.monthsLeft(s) > 100 ? 0 : 1;
-      if (['conference', 'volunteer', 'reunion', 'podcast', 'college', 'roommate'].includes(id)) return s.network < Core.NET_CAP && Core.monthsLeft(s) > 100 ? 0 : 1;
-      if (['marathon', 'burnout', 'doctor', 'heart', 'kitten', 'dacha', 'wedding', 'child', 'midlife', 'roadtrip'].includes(id)) return s.health < 75 || ['kitten', 'wedding', 'child', 'heart'].includes(id) ? 0 : 1;
+      if (['friendpromo', 'bossfight', 'headhunter'].includes(id)) return L >= 8 && s.health > 55 ? 0 : 1;
+      if (['overtime', 'sidejob', 'blog', 'nightshift', 'hackathon', 'freecourse', 'speaker', 'mentoring', 'taxrefund', 'hobby'].includes(id)) return s.health > 55 ? 0 : 1;
+      if (['mentor', 'mba', 'sale90', 'vacancy', 'secondedu'].includes(id)) return Core.nextJob(s) && Core.monthsLeft(s) > 100 ? 0 : 1;
+      if (['conference', 'volunteer', 'reunion', 'podcast', 'college', 'roommate', 'school'].includes(id)) return s.network < Core.NET_CAP && Core.monthsLeft(s) > 100 ? 0 : 1;
+      if (['marathon', 'burnout', 'doctor', 'heart', 'kitten', 'dacha', 'wedding', 'child', 'midlife', 'roadtrip', 'band', 'parentsmove'].includes(id)) return s.health < 75 || ['kitten', 'wedding', 'child', 'heart', 'parentsmove'].includes(id) ? 0 : 1;
       return id === 'wallet' || id === 'loan' ? 0 : 1;
     },
     charge(s) {
