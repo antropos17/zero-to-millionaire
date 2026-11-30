@@ -33,7 +33,7 @@
   let M = freshMeta();
 
   function validState(s) {
-    if (!s || s.v !== 12) return false;
+    if (!s || s.v !== 13) return false;
     if (!Array.isArray(s.story) || !s.story.every((e) => e && typeof e === 'object' && typeof e.m === 'number' && isFinite(e.m) && typeof e.k === 'string')) return false;
     const nums = ['money', 'month', 'job', 'skill', 'health', 'network', 'home', 'assets', 'billsCut', 'cut', 'ms', 'life', 'peak', 'earned', 'charge', 'boost', 'boostAt', 'ads', 'starAt', 'saleAt'];
     const num = (v) => typeof v === 'number' && isFinite(v);
@@ -47,6 +47,9 @@
     if (!Number.isInteger(s.biz) || s.biz < 0 || s.biz > C.BIZ.length) return false;
     if (!Number.isInteger(s.up.club) || s.up.club < 0 || s.up.club > C.UPGRADES.club.costs.length || (s.up.ref !== 0 && s.up.ref !== 1)) return false;
     if (!Array.isArray(s.lastForks) || !Array.isArray(s.flags.sets)) return false;
+    if (!Array.isArray(s.kept) || !s.kept.every((e) => e && Object.prototype.hasOwnProperty.call(C.TRACES, e.f) && C.TRACES[e.f].picks.includes(e.pick) && num(e.m) && e.m >= 0)) return false;
+    const L = s.lap;
+    if (!L || typeof L !== 'object' || !['m', 'job', 'home', 'ms', 'earned', 'yes', 'kept'].every((k) => num(L[k])) || L.m < 0 || L.m > s.month || L.kept < 0 || L.kept > s.kept.length) return false;
     if (!s.perks || !C.PERK_IDS.every((k) => num(s.perks[k]))) return false;
     if (s.trait != null && !C.TRAIT_IDS.includes(s.trait)) return false;
     if (s.sc !== C.SC_BASE && !C.SC_IDS.includes(s.sc)) return false;
@@ -171,6 +174,7 @@
     ${cloud(34, 80, -10, 1)}${cloud(58, 110, -60, 0.7)}${cloud(24, 95, -75, 0.85)}
     <path id="hillFar" d="M0 126 Q55 94 120 116 T250 104 T400 114 V180 H0Z"/>
     <g id="backdrop"></g>
+    <g id="far"></g>
     <path id="hillNear" d="M0 136 Q90 114 190 132 T400 124 V180 H0Z"/>
     <path id="ground" d="M0 142 Q200 130 400 142 V180 H0Z"/>
     <path id="groundPath" d="M0 166 Q200 154 400 166 V180 H0Z" fill="#fff" opacity=".22"/>
@@ -178,14 +182,16 @@
     <g id="tree"></g>
     <g id="vehicle"></g>
     <g id="coins"></g>
+    <g id="kin"></g>
     <g id="char" transform="translate(329 161) scale(0.88)"><ellipse cx="0" cy="1" rx="15" ry="3.400" fill="#1B1F4B" opacity=".18"/><g id="charBody" class="body"></g><g id="charTag"></g></g>
+    <g id="kinFront"></g>
     <g id="weather"></g>`;
   const el = (id) => scene.querySelector('#' + id);
   const coinCount = (s) => (s.money < 100 ? 0 : Math.min(5, Math.floor(Math.log10(s.money)) - 1));
   /* транспорт на сцене растёт вместе с рубежами по деньгам: это только вид */
   const vehicleTier = (s) => Math.min(6, s.ms);
 
-  let lastDrawnMonth = 0, homeLevel = -1;
+  let lastDrawnMonth = 0, homeLevel = -1, kinWas = null;
   const keys = {};
   function part(id, key, build) {
     if (keys[id] === key) return false;
@@ -196,7 +202,9 @@
   function drawScene(firstTime) {
     const s = S;
     const f = Math.min(1, s.month / C.TOTAL);
-    const villa = s.home === 5;
+    /* следы развилок (Core.traces); переезд к морю выглядит как вилла: море, пальма, без снега */
+    const tr = C.traces(s);
+    const villa = s.home === 5 || !!tr.sea;
     const season = Math.floor((s.month % 12) / 3);
     const sky = skyAt(f);
     el('sky0').setAttribute('stop-color', sky[0]);
@@ -210,7 +218,9 @@
     el('sunDisc').setAttribute('fill', mix('#FFE889', '#FF9A5C', late));
     const ground = villa ? '#F0DDA6' : ['#8FD66B', '#6CC455', '#D6B85A', '#EEF3FA'][season];
     el('ground').setAttribute('fill', ground);
-    el('hillNear').setAttribute('fill', villa ? mix('#F0DDA6', '#C9A86A', 0.4) : mix(ground, '#2F7A5A', season === 3 ? 0.18 : 0.32));
+    const near = villa ? mix('#F0DDA6', '#C9A86A', 0.4) : mix(ground, '#2F7A5A', season === 3 ? 0.18 : 0.32);
+    el('hillNear').setAttribute('fill', near);
+    el('far').style.color = near;
     el('hillFar').setAttribute('fill', mix(sky[1], '#5B7FB0', 0.5));
     el('hillNear').style.display = villa ? 'none' : '';
 
@@ -230,6 +240,14 @@
     part('tree', villa ? 'palm' : 't' + season, () => (villa ? Art.palm(366, 142, 58, 'fade') : Art.tree(season)));
     part('coins', 'c' + coinCount(s), () => Art.coins(coinCount(s)));
     const a = C.age(s);
+    part('far', tr.dacha ? 'dacha' : '', () => (tr.dacha ? Art.dacha() : ''));
+    /* новый след или подросший ребёнок появляются с той же «пружинкой», что дом и транспорт */
+    const kinNow = Object.keys(tr).filter((k) => k !== 'sea' && k !== 'dacha').map((k) => k + ':' + tr[k]);
+    const fresh = new Set(firstTime || !kinWas ? [] : kinNow.filter((x) => !kinWas.includes(x)).map((x) => x.split(':')[0]));
+    const kinKey = kinNow.join() + '|' + (a < 45 ? 0 : a < 57 ? 1 : 2);
+    part('kin', kinKey, () => Art.kin(tr, a, fresh, false));
+    part('kinFront', kinKey, () => Art.kin(tr, a, fresh, true));
+    kinWas = kinNow;
     part('charBody', [s.job, a < 45 ? 0 : a < 57 ? 1 : 2, s.health < 25 ? 0 : s.health < 50 ? 1 : 2, L.hero].join(), () => Art.person({ job: s.job, age: a, health: s.health, look: L.hero }));
     part('charTag', s.money < 0 ? 'debt' : 'ok', () => (s.money < 0 ? '<rect x="-16" y="-104" width="32" height="15" rx="7.500" fill="#F0503C"/><text x="0" y="-93" text-anchor="middle" font-family="Nunito, sans-serif" font-weight="900" font-size="9.500" fill="#fff">долг</text>' : ''));
     part('weather', villa ? 'none' : season === 3 ? 'snow' : season === 2 ? 'leaves' : 'none', () => Art.weather(villa ? '' : season === 3 ? 'snow' : season === 2 ? 'leaves' : ''));
@@ -527,8 +545,35 @@
     if (S.fork) { setTimeout(openFork, reduceMotion ? 0 : 450); return; }
     if (wantCharge && C.canCharge(S)) { openCharge(); return; }
     wantCharge = false;
+    if (res.recap) showRecap(res.recap);
     schedule(reduceMotion || fast() ? spinMs() : 0);
   }
+
+  /* ---------- Итог пятилетки: лента поверх неба сцены ----------
+     Без кнопок и предложений, автоспин не останавливает. Показывается, только когда после месяца не открывается окно
+     (развилка, миллион, конец жизни, «Свой месяц»); если окно откроется, пока лента видна, она уходит.
+     Держится RECAP_MS реального времени на любой скорости: на ×8 пятилетка идёт ~13 с, лента не мелькает. */
+  const RECAP_MS = 4500;
+  const TRACE_NAME = { partner: 'свадьба', child: 'родился ребёнок', cat: 'кот', moto: 'мотоцикл', dacha: 'дача', grandchild: 'внук', sea: 'переезд к морю' };
+  const GREW = { kid: 'ребёнок пошёл в школу', teen: 'ребёнок стал подростком', adult: 'ребёнок вырос' };
+  let recapTimer = null;
+  function showRecap(r) {
+    if (menuOpen || storeOpen || autoOpen || modalOpen || forkOpen || chargeOpen || traitOpen || scOpen || adOpen) return;
+    const bits = [];
+    if (r.job != null) bits.push(C.JOBS[r.job].name);
+    if (r.home != null) bits.push(C.HOMES[r.home].name);
+    if (vehicleTier({ ms: r.ms }) > vehicleTier({ ms: r.ms0 })) bits.push(Art.VEHICLE_NAMES[vehicleTier({ ms: r.ms })]);
+    r.traces.forEach((k) => bits.push(TRACE_NAME[k]));
+    if (r.grew) bits.push(GREW[r.grew]);
+    if (r.yes > 0) bits.push(`развилок принято: ${r.yes}`);
+    const el = $('recap');
+    el.innerHTML = `<b>${r.from}–${r.to} лет · заработано ${money(r.earned)}</b><span>${esc(bits.length ? bits.join(' · ') : 'Тихая пятилетка: всё по-прежнему')}</span>`;
+    el.hidden = false;
+    clearTimeout(recapTimer);
+    recapTimer = setTimeout(hideRecap, RECAP_MS);
+  }
+  function hideRecap() { clearTimeout(recapTimer); $('recap').hidden = true; }
+  $('recap').addEventListener('click', hideRecap);
 
   function schedule(extra) {
     clearTimeout(timer);
@@ -622,6 +667,7 @@
   /* ---------- Развилки ---------- */
   function openFork() {
     if (menuOpen || storeOpen) return;
+    hideRecap();
     const f = C.fork(S);
     if (!f) { schedule(); return; }
     forkOpen = true;
@@ -730,6 +776,7 @@
   function openCharge() {
     wantCharge = false;
     if (!C.canCharge(S) || blocked()) return;
+    hideRecap();
     chargeOpen = true;
     clearTimeout(timer);
     $('chargeIcon').src = ICON.star;
@@ -1271,6 +1318,7 @@
   let modalAction = null;
   let modalAlt = null, altKeeps = false;
   function openModal(o) {
+    hideRecap();
     modalOpen = true;
     clearTimeout(timer);
     $('modalArt').innerHTML = (o.art || []).map((k) => `<img src="${ICON[k]}" alt="">`).join('');

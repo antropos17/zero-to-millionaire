@@ -308,7 +308,7 @@ const Core = (() => {
   function newState(perks, life, rng, scenarios) {
     const P = normPerks(perks), start = PERKS.cash.vals[P.cash];
     const s = {
-      v: 12,
+      v: 13,
       money: start, month: 0, job: 0, skill: 0, health: 100, network: PERKS.ties.vals[P.ties],
       home: 0, assets: 0, biz: 0,
       deck: Object.assign({}, START_DECK, { study: START_DECK.study + P.school, wild: P.joker }),
@@ -322,8 +322,9 @@ const Core = (() => {
       flags: { debt: false, low: false, yes: 0, gold: 0, sets: [], quad: false },
       perks: P, life: life || 1,
       status: 'playing', peak: start, wonAt: null, won: null, earned: 0,
-      story: [],
+      story: [], kept: [], lap: null,
     };
+    s.lap = lapOf(s);
     const scs = Array.isArray(scenarios) ? SC_IDS.filter((id) => scenarios.includes(id)) : [];
     if (scs.length) s.scOptions = [SC_BASE].concat(scs);
     /* со второй жизни сначала выбирается черта */
@@ -353,6 +354,7 @@ const Core = (() => {
     s.peak = Math.max(s.peak, s.money);
     note(s, 'start', { sc: id });
     if (s.money < 0) { s.flags.debt = true; note(s, 'debt'); }
+    s.lap = lapOf(s);
     return true;
   }
 
@@ -418,6 +420,9 @@ const Core = (() => {
     if (s && s.v === 10) { s.v = 11; if (s.up) { s.up.club = 0; s.up.ref = 0; } }
     /* до v12 не было Своего дела */
     if (s && s.v === 11) { s.v = 12; s.biz = 0; }
+    /* до v13 сцена не помнила развилок: старая жизнь следов не получает (по летописи не угадываем);
+       итог пятилетки считается с момента загрузки и так и подписан: «с 37 до 40 лет» */
+    if (s && s.v === 12) { s.v = 13; s.kept = []; s.lap = s.flags ? lapOf(s) : null; }
     return s;
   }
 
@@ -1185,6 +1190,40 @@ const Core = (() => {
   };
   const FORK_IDS = Object.keys(FORKS);
 
+  /* Следы развилок на сцене: какие варианты оставляют что-то в жизни героя (золотой считается первым, «a»).
+     Отказ и потеря следа не оставляют. Рисунок — Art.kin (art.js), что рисовать — traces(s). */
+  const TRACES = {
+    wedding: { k: 'partner', picks: ['a', 'b'] },
+    child: { k: 'child', picks: ['a', 'b'] },
+    kitten: { k: 'cat', picks: ['a'] },
+    midlife: { k: 'moto', picks: ['a'] },
+    dacha: { k: 'dacha', picks: ['a'] },
+    grandchild: { k: 'grandchild', picks: ['a'] },
+    abroad: { k: 'sea', picks: ['a'] },
+  };
+  /* ребёнок растёт вместе с героем: малыш, школьник, подросток, взрослый */
+  const childStage = (years) => (years < 3 ? 'baby' : years < 12 ? 'kid' : years < 18 ? 'teen' : 'adult');
+  /* Итог пятилетки: снимок на прошлом рубеже (25, 30 … лет) и что изменилось с него. Только вид, на игру не влияет */
+  const lapOf = (s) => ({ m: s.month, job: s.job, home: s.home, ms: s.ms, earned: s.earned, yes: s.flags.yes, kept: s.kept.length });
+  function recap(s) {
+    const L = s.lap, from = START_AGE + Math.floor(L.m / YEAR), to = age(s);
+    if (from >= to) return null;
+    const stageAt = (m) => { const e = s.kept.find((x) => x.f === 'child' && x.m <= m); return e ? childStage(Math.floor((m - e.m) / YEAR)) : null; };
+    const was = stageAt(L.m), now = stageAt(s.month);
+    return {
+      from, to, job: s.job > L.job ? s.job : null, home: s.home > L.home ? s.home : null, ms0: L.ms, ms: s.ms,
+      earned: s.earned - L.earned, yes: s.flags.yes - L.yes, traces: s.kept.slice(L.kept).map((e) => TRACES[e.f].k), grew: was && now !== was ? now : null,
+    };
+  }
+  function traces(s) {
+    const t = {};
+    for (const e of s.kept || []) {
+      const k = TRACES[e.f] && TRACES[e.f].k;
+      if (k) t[k] = k === 'child' ? childStage(Math.floor((s.month - e.m) / YEAR)) : true;
+    }
+    return t;
+  }
+
   function forkAllowed(s, id) {
     const f = FORKS[id], a = age(s);
     if (f.ages && (a < f.ages[0] || a > f.ages[1])) return false;
@@ -1289,6 +1328,8 @@ const Core = (() => {
     const keep = s.lastForks.filter((x) => x[0] === '!'), tail = s.lastForks.filter((x) => x[0] !== '!').slice(-4);
     s.lastForks = keep.concat(tail);
     s.fork = null;
+    const pick = isGold || idx === 0 ? 'a' : 'b';
+    if (TRACES[id] && TRACES[id].picks.includes(pick)) s.kept.push({ f: id, pick, m: s.month });
     if (idx === 0 || isGold) s.flags.yes += 1;
     if (isGold) s.flags.gold += 1;
     const delta = s.money - before;
@@ -1406,6 +1447,9 @@ const Core = (() => {
     if (s.boost > 0) s.boost -= 1;
     const delta = s.money - before;
     if (delta > 0) s.earned += delta;
+    /* рубеж пятилетки: сводка для ленты и новый снимок (заработок за месяц рубежа уже в счёте) */
+    let lap = null;
+    if (age(s) !== yearBefore && age(s) >= 25 && age(s) % 5 === 0) { lap = s.lap ? recap(s) : null; s.lap = lapOf(s); }
     if (s.money > s.peak) s.peak = s.money;
     track(s);
     const milestone = bumpMilestone(s);
@@ -1416,7 +1460,7 @@ const Core = (() => {
     return {
       reels, combos: parts, combo: parts[0] || null, text: parts.length ? parts.map((x) => x.text).join('; ') : 'Обычный месяц',
       tone, delta, event, gain, pay, inc, biz, milestone, levelUps, chargeFull, mult, boosted: k > 1, million,
-      charged: !!(opts && opts.charged), birthday: age(s) !== yearBefore,
+      charged: !!(opts && opts.charged), birthday: age(s) !== yearBefore, recap: lap,
     };
   }
 
@@ -1646,7 +1690,7 @@ const Core = (() => {
     evaluate, normPerks, perkCost, lifePoints, retire, boostReady, startBoost, TRAITS, TRAIT_IDS, GOALS, CARD_NAME,
     CHARGE_MAX, LEVELED, XP_LEVELS, LEVEL_MULT, REEL4_COST, UPGRADES, UP_IDS, MULT_TABLES, CHARGE_NEED, INSURE_CUT, MINT_BONUS, SICK_CUT, GOLD_LUCK,
     chargeMax, multTable, multMean, upCost, NET_UP_IDS, CLUB_NET, REF_PCT, REF_CAP, jobNeed, BIZ, BIZ_JOB_PCT, bizIncome,
-    migrate, reelCount, level, effect, canCharge, chargedReels, deckSize, addCost, removeCost, pickTrait, forkAllowed,
+    migrate, TRACES, traces, reelCount, level, effect, canCharge, chargedReels, deckSize, addCost, removeCost, pickTrait, forkAllowed,
     newState, age, monthsLeft, weights, odds, healthFactor, incomeMult, baseSalary, salary, luck, passive, assetIncome,
     healthDecay, rollReels, resolve, spin, expected, fork, choose, act, setFocus, check,
     gymCost, homeCost, assetCost, reelCost, bizCost, nextJob, costOf, goalsMet, goalLost, MIN_CARDS, chronicle,

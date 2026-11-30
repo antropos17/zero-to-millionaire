@@ -72,6 +72,15 @@ const ok = (name, cond, extra) => { if (cond) passed++; else { failed++; console
     'дело дробное': mut((c) => { c.S.biz = 1.5; }),
     'дело строкой': mut((c) => { c.S.biz = '2'; }),
     'дела нет': mut((c) => { delete c.S.biz; }),
+    'следов нет': mut((c) => { delete c.S.kept; }),
+    'следы не массив': mut((c) => { c.S.kept = { f: 'wedding' }; }),
+    'след неизвестной развилки': mut((c) => { c.S.kept = [{ f: 'zzz', pick: 'a', m: 5 }]; }),
+    'след constructor': mut((c) => { c.S.kept = [{ f: 'constructor', pick: 'a', m: 5 }]; }),
+    'след от отказа': mut((c) => { c.S.kept = [{ f: 'kitten', pick: 'b', m: 5 }]; }),
+    'след без месяца': mut((c) => { c.S.kept = [{ f: 'wedding', pick: 'a', m: 'x' }]; }),
+    'снимка пятилетки нет': mut((c) => { delete c.S.lap; }),
+    'снимок пятилетки из будущего': mut((c) => { c.S.lap.m = c.S.month + 50; }),
+    'снимок пятилетки мусором': mut((c) => { c.S.lap = { m: 0, job: 'x' }; }),
   };
   Object.assign(broken, rejected);
   for (const [name, raw] of Object.entries(broken)) {
@@ -107,6 +116,8 @@ const ok = (name, cond, extra) => { if (cond) passed++; else { failed++; console
   olds.v9 = Object.assign(JSON.parse(JSON.stringify(olds.v8)), { v: 9, sc: 'base', scOptions: null });
   /* v11: последняя версия до Своего дела */
   olds.v11 = Object.assign(JSON.parse(JSON.stringify(olds.v9)), { v: 11, up: Object.assign({}, olds.v9.up, { mint: 0, sick: 0, club: 0, ref: 0 }) });
+  /* v12: последняя версия до следов развилок на сцене; в летописи есть свадьба, но след по ней не угадывается */
+  olds.v12 = Object.assign(JSON.parse(JSON.stringify(olds.v11)), { v: 12, biz: 0 });
   for (const [name, S] of Object.entries(olds)) {
     const before = errors.length;
     const p = await open(null, JSON.stringify({ S, M: { seenHelp: true, auto: false, goals: ['m50'], best: 400 }, t: Date.now() }));
@@ -114,7 +125,7 @@ const ok = (name, cond, extra) => { if (cond) passed++; else { failed++; console
     await p.click('#menuPlay'); await p.waitForTimeout(500);
     const s = await st(p);
     const pts = await p.textContent('#ptsLine');
-    ok(`сохранение ${name}: перенесено без потерь`, errors.length === before && s.v === 12 && s.biz === 0 && s.up.club === 0 && s.up.ref === 0 && s.up.mint === 0 && s.up.sick === 0 && s.up.mult === ((S.up && S.up.mult) || 0) && s.sc === 'base' && s.scOptions === null && s.ads === Math.min(8, (S.flags && S.flags.gold) || 0) && s.sale === false && s.trait4 === false && s.money === S.money && s.life === S.life && s.job === S.job && s.deck.wild === 0 && s.perks.genes === 0 && new RegExp('Жизнь ' + S.life).test(menu) && !(await junk(p)), JSON.stringify({ v: s.v, money: s.money, pts, err: errors.slice(before) }));
+    ok(`сохранение ${name}: перенесено без потерь`, errors.length === before && s.v === 13 && Array.isArray(s.kept) && s.kept.length === 0 && s.biz === 0 && s.up.club === 0 && s.up.ref === 0 && s.up.mint === 0 && s.up.sick === 0 && s.up.mult === ((S.up && S.up.mult) || 0) && s.sc === 'base' && s.scOptions === null && s.ads === Math.min(8, (S.flags && S.flags.gold) || 0) && s.sale === false && s.trait4 === false && s.money === S.money && s.life === S.life && s.job === S.job && s.deck.wild === 0 && s.perks.genes === 0 && new RegExp('Жизнь ' + S.life).test(menu) && !(await junk(p)), JSON.stringify({ v: s.v, money: s.money, pts, err: errors.slice(before) }));
     if (name === 'v8') ok('сохранение v9 со старым лимитом: счётчик рекламы 12 приводится к новому лимиту 8', await p.evaluate(() => Core.migrate({ v: 9, ads: 12 }).ads) === 8);
     if (name === 'v6' || name === 'v7' || name === 'v8' || name === 'v9') {
       const head = await p.textContent('#adsHead');
@@ -133,6 +144,66 @@ const ok = (name, cond, extra) => { if (cond) passed++; else { failed++; console
     }
     if (name === 'v4') ok('сохранение v4: развилка на месте, три варианта', await p.locator('#forkLay').isVisible() && (await p.locator('#forkLay .opt:visible').count()) === 3);
     if (name === 'v5won') ok('сохранение v5 с победой: окно конца жизни, старый опыт стал очками', /^Миллион в/.test(await p.textContent('#modalTitle')) && /опыт: (\d+)$/.test(pts) && Number(pts.match(/(\d+)$/)[1]) >= 7 + 2, pts);
+    await p.close();
+  }
+
+  /* 2а. Следы развилок: выбор оставляет след, он переживает сохранение и загрузку и рисуется на сцене */
+  {
+    const before = errors.length;
+    const p = await open();
+    await p.click('#menuPlay'); await p.waitForTimeout(500); await p.click('#modalBtn'); await p.click('#autoBtn');
+    const pick = async (fork, btn, month) => {
+      await p.evaluate(([f, m]) => { const s = window.z2m.state(); s.fork = f; s.month = m; s.money = 1e5; window.z2m.refresh(); }, [fork, month]);
+      await p.reload(); await p.click('#menuPlay'); await p.waitForTimeout(500);
+      await p.click(btn); await p.waitForTimeout(700);
+      if (await p.locator('#modalBtn').isVisible()) await p.click('#modalBtn');
+    };
+    await pick('wedding', '#forkB', 100);
+    await pick('kitten', '#forkB', 110);
+    await pick('child', '#forkA', 120);
+    let s = await st(p);
+    ok('следы: свадьба и ребёнок оставили след, отказ от котёнка — нет', JSON.stringify(s.kept) === JSON.stringify([{ f: 'wedding', pick: 'b', m: 100 }, { f: 'child', pick: 'a', m: 120 }]), JSON.stringify(s.kept));
+    await p.reload(); await p.click('#menuPlay'); await p.waitForTimeout(500);
+    s = await st(p);
+    const drawn = await p.evaluate(() => ({ back: document.querySelector('#kin').children.length, front: document.querySelector('#kinFront').children.length }));
+    ok('следы: пережили сохранение и загрузку, партнёр и малыш на сцене', s.v === 13 && s.kept.length === 2 && s.kept[1].f === 'child' && drawn.back === 1 && drawn.front === 1 && errors.length === before, JSON.stringify({ kept: s.kept, drawn, err: errors.slice(before) }));
+    const grown = await p.evaluate(() => { const s = window.z2m.state(); const out = []; for (const m of [130, 200, 290, 400]) { s.month = m; out.push(Core.traces(s).child); } return out.join(); });
+    ok('следы: ребёнок растёт вместе с героем', grown === 'baby,kid,teen,adult', grown);
+    await p.close();
+  }
+
+  /* 2б. Итог пятилетки: лента на 25 годах, сама уходит, по касанию уходит, автоспин не стоит, поверх развилки не появляется */
+  {
+    const before = errors.length;
+    const p = await open();
+    await p.click('#menuPlay'); await p.waitForTimeout(500); await p.click('#modalBtn'); await p.click('#autoBtn');
+    const lane = () => p.evaluate(() => { const r = document.getElementById('recap'); return { on: !r.hidden, t: r.textContent }; });
+    const toBirthday = (age) => p.evaluate((a) => { const s = window.z2m.state(); s.fork = null; s.month = (a - 18) * 12 - 1; s.deck = { work: 6, study: 4, health: 3, network: 2, chance: 3, coin: 0, bill: 4, wild: 0 }; s.focus = 'work'; s.lastForks = []; window.z2m.refresh(); }, age);
+    await toBirthday(25);
+    await force(p, [0.1, 0.1, 0.1]);
+    await p.click('#spinBtn'); await p.waitForTimeout(1300);
+    const a = await lane();
+    ok('итог пятилетки: лента на 25 годах с периодом 18–25', a.on && /^18–25 лет · заработано \$/.test(a.t), JSON.stringify(a));
+    await p.waitForTimeout(4600);
+    ok('итог пятилетки: лента ушла сама', !(await lane()).on);
+    await toBirthday(30);
+    await force(p, [0.1, 0.1, 0.1]);
+    await p.click('#spinBtn'); await p.waitForTimeout(1300);
+    const shown = (await lane()).on;
+    await p.click('#recap');
+    ok('итог пятилетки: касание закрывает ленту', shown && !(await lane()).on);
+    await toBirthday(35);
+    await force(p, [0.8, 0.8, 0.1]);
+    await p.click('#spinBtn'); await p.waitForTimeout(1500);
+    ok('итог пятилетки: поверх развилки ленты нет', await p.locator('#forkLay').isVisible() && !(await lane()).on && (await st(p)).lap.m === 17 * 12);
+    await p.waitForTimeout(400); await p.click('#forkB'); await p.waitForTimeout(300);
+    await toBirthday(40);
+    await p.click('#autoBtn');
+    await force(p, [0.1, 0.1, 0.1]);
+    await p.click('#spinBtn'); await p.waitForTimeout(1300);
+    const m0 = (await st(p)).month, on = (await lane()).on;
+    await p.waitForTimeout(2600);
+    ok('итог пятилетки: автоспин идёт, пока лента видна', on && (await st(p)).month > m0 && errors.length === before, JSON.stringify({ on, m0, m1: (await st(p)).month, err: errors.slice(before) }));
     await p.close();
   }
 
