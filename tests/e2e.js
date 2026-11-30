@@ -883,7 +883,11 @@ const ok = (name, cond, extra) => { console.log((cond ? 'PASS ' : 'FAIL ') + nam
   const oneMonth = async (q, forks) => {
     const m = (await st(q)).month;
     await q.click('#spinBtn');
-    await q.waitForFunction((mm) => window.z2m.state().month > mm, m, { timeout: 15000 });
+    /* на ×1 месяц засчитывается по концу анимации барабанов, то есть по кадрам; под чужой нагрузкой кадры встают
+       на секунды. Не дождались — не роняем прогон, а возвращаем состояние: проверка ниже упадёт с ним */
+    if (!(await q.waitForFunction((mm) => window.z2m.state().month > mm, m, { timeout: 15000 }).then(() => true, () => false))) {
+      return q.evaluate(() => { const S = window.z2m.state(), h = (id) => document.getElementById(id).hidden; return `месяц ${S.month} не сменился за 15 с: spinning=${window.z2m.spinning()} fork=${!!S.fork} окна=${['forkLay', 'traitLay', 'overlay', 'adLay', 'chargeLay', 'menuLay'].filter((id) => !h(id)).join(',') || 'нет'}`; });
+    }
     for (let k = 0; k < 40; k++) {
       /* окно развилки, конца жизни и миллиона открывается с задержкой после спина: ждём, пока какое-то окно открыто
          или ничего больше не ожидается (спин досчитан, развилки, черты и неспрошенного миллиона нет) */
@@ -897,19 +901,21 @@ const ok = (name, cond, extra) => { console.log((cond ? 'PASS ' : 'FAIL ') + nam
   };
   const runLife = async (M, n, between) => {
     const q = await lifePage(M), forks = { n: 0 }, trail = [];
+    let stuck = '';
     for (let i = 0; i < n && (await st(q)).status === 'playing'; i++) {
-      await oneMonth(q, forks);
+      stuck = (await oneMonth(q, forks)) || '';
+      if (stuck) break;
       if (between) await between(q, i);
       trail.push(JSON.stringify(await st(q)));
     }
     await q.context().close();
-    return { trail, forks: forks.n };
+    return { trail, forks: forks.n, stuck };
   };
   const N8 = 120;
   const slow = await runLife({ seenHelp: true, auto: false, speed: 1 }, N8);
   const quick = await runLife({ seenHelp: true, auto: false, speed: 8, owned: ['speed8'] }, N8);
   const diff = slow.trail.findIndex((x, i) => x !== quick.trail[i]);
-  ok(`×1 и ×8 при одной очереди случайностей: ${N8} месяцев совпадают до поля`, diff === -1 && slow.trail.length === N8 && quick.trail.length === N8, diff === -1 ? `развилок: ${slow.forks}` : `расходятся с месяца ${diff + 1}`);
+  ok(`×1 и ×8 при одной очереди случайностей: ${N8} месяцев совпадают до поля`, diff === -1 && slow.trail.length === N8 && quick.trail.length === N8, slow.stuck || quick.stuck || (diff === -1 ? `развилок: ${slow.forks}` : `расходятся с месяца ${diff + 1}`));
   ok('на ×8 развилки открываются так же', quick.forks === slow.forks && quick.forks > 0, `развилок ${quick.forks} и ${slow.forks}`);
 
   const NA = 120, ALL_AUTO = { on: true, reserve: 3, job: true, kinds: Object.fromEntries(['gym', 'home', 'asset', 'reel', 'up:mult', 'up:star', 'up:insure', 'up:coach', 'up:mint', 'up:sick', 'up:club', 'up:ref', 'biz'].map((k) => [k, true])) };
@@ -920,7 +926,7 @@ const ok = (name, cond, extra) => { console.log((cond ? 'PASS ' : 'FAIL ') + nam
   });
   const nb = bought.flat();
   const ad = auto.trail.findIndex((x, i) => x !== hand.trail[i]);
-  ok(`автопокупки равны ручным нажатиям тех же покупок в те же месяцы: ${NA} месяцев совпадают до поля`, ad === -1 && auto.trail.length === hand.trail.length && nb.length > 5 && nb.includes('up:club'), ad === -1 ? `автопокупок ${nb.length}: ${[...new Set(nb)].join(', ')}` : `расходятся с месяца ${ad + 1}`);
+  ok(`автопокупки равны ручным нажатиям тех же покупок в те же месяцы: ${NA} месяцев совпадают до поля`, ad === -1 && !auto.stuck && !hand.stuck && auto.trail.length === hand.trail.length && nb.length > 5 && nb.includes('up:club'), auto.stuck || hand.stuck || (ad === -1 ? `автопокупок ${nb.length}: ${[...new Set(nb)].join(', ')}` : `расходятся с месяца ${ad + 1}`));
   /* Клуб и Рекомендации: автопокупка с запасом ×1 даёт то же состояние, что ручные act() тех же покупок по порядку */
   const nq = await mk();
   const nu = await nq.evaluate(() => {
