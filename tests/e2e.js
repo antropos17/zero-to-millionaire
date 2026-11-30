@@ -36,6 +36,32 @@ const ok = (name, cond, extra) => { console.log((cond ? 'PASS ' : 'FAIL ') + nam
   const force = (p, q) => p.evaluate((arr) => { const q = arr.slice(); const r = Math.random; Math.random = () => (q.length ? q.shift() : r()); }, q);
   const meta = (p) => p.evaluate((k) => JSON.parse(localStorage.getItem(k)).M, KEY);
   const set = (p, patch) => p.evaluate((x) => { Object.assign(window.z2m.state(), x); window.z2m.refresh(); }, patch);
+  /* Ожидания по условию, а не по времени: на загруженной машине таймеры страницы опаздывают.
+     Не дождались за 10 с — не роняем весь прогон, проверка ниже упадёт сама. */
+  const until = (p, fn, arg) => p.waitForFunction(fn, arg, { timeout: 10000 }).then(() => true, () => false);
+  /* текущий спин досчитан (месяц уже засчитан, барабаны стоят) */
+  const idle = (p) => until(p, () => !window.z2m.spinning());
+  /* Ручной спин: оба нажатия «Крутить» в одной задаче страницы. Два клика Playwright под нагрузкой расходятся
+     дольше, чем идёт спин: второй тогда начинал новый спин и съедал чужие подложенные числа.
+     after — очередь Math.random между нажатиями (её берёт множитель после остановки барабанов).
+     rushed: перед вторым нажатием барабаны крутились, после него все встали. */
+  const spin = async (p, after) => {
+    const r = await p.evaluate((q2) => {
+      const running = () => Array.from(document.querySelectorAll('.reel')).some((el) => el.firstElementChild.getAnimations().some((a) => a.playState === 'running'));
+      const m = window.z2m.state().month, b = document.getElementById('spinBtn');
+      b.click();
+      if (q2) { const q = q2.slice(); const rr = Math.random; Math.random = () => (q.length ? q.shift() : rr()); }
+      const was = running();
+      if (window.z2m.spinning()) b.click();
+      return { m, rushed: was && !running() };
+    }, after || null);
+    await until(p, (m) => window.z2m.state().month > m && !window.z2m.spinning(), r.m);
+    return r;
+  };
+  /* Нажать кнопку ролика и в той же задаче страницы посмотреть, открыта ли заглушка и что в состоянии,
+     пока таймер рекламы не успел сработать; adEnd ждёт конца ролика */
+  const adClick = (p, sel) => p.evaluate((q) => { document.querySelector(q).click(); return { shown: !document.getElementById('adLay').hidden, over: !document.getElementById('overlay').hidden, s: JSON.parse(JSON.stringify(window.z2m.state())) }; }, sel);
+  const adEnd = (p) => until(p, () => document.getElementById('adLay').hidden);
 
   /* 0. Загрузка и главное меню на первом запуске */
   let p = await mk(null, 'menu');
@@ -76,25 +102,32 @@ const ok = (name, cond, extra) => { console.log((cond ? 'PASS ' : 'FAIL ') + nam
   await p.waitForTimeout(600);
   await p.click('#speedBtn'); await p.click('#speedBtn');
   ok('скорость ×4', (await p.textContent('#speedBtn')) === '×4');
-  const w0 = (await st(p)).month;
-  await p.waitForTimeout(4000);
-  const w1 = (await st(p)).month;
-  ok('на ×4 около 8 спинов за 4 с', w1 - w0 >= 6 && w1 - w0 <= 10, 'спинов: ' + (w1 - w0));
+  /* темп меряем медианой промежутков между месяцами: случайная развилка (окно через 450 мс, защита 350 мс)
+     и опоздавший таймер на загруженной машине дают один длинный промежуток, а не сдвигают счёт за 4 с.
+     Первый засчитанный месяц пропускаем: он мог начаться ещё на ×1 */
+  const gaps = await p.evaluate(() => new Promise((res) => {
+    const t = []; let m = window.z2m.state().month;
+    const iv = setInterval(() => { const n = window.z2m.state().month; if (n !== m) { m = n; t.push(performance.now()); } if (t.length === 10) { clearInterval(iv); res(t.slice(1).map((x, i) => x - t[i])); } }, 5);
+    setTimeout(() => { clearInterval(iv); res(t.slice(1).map((x, i) => x - t[i])); }, 15000);
+  }));
+  const gMid = gaps.slice().sort((a, b) => a - b)[Math.floor(gaps.length / 2)];
+  const per4 = gaps.length >= 5 ? 4000 / gMid : 0;
+  ok('на ×4 около 8 спинов за 4 с', per4 >= 6 && per4 <= 10, 'спинов за 4 с по медиане: ' + per4.toFixed(1) + ', промежутки ' + gaps.map(Math.round).join(' '));
   await p.click('#autoBtn');
-  await p.waitForTimeout(1300);
+  await idle(p);
   await skipForks(p, false);
   const w2 = (await st(p)).month;
   await p.waitForTimeout(1500);
   ok('пауза держится', (await st(p)).month === w2);
   await p.click('#speedBtn');
   await p.evaluate(() => { const q = [0.1, 0.5, 0.8]; const r = Math.random; Math.random = () => (q.length ? q.shift() : r()); });
-  await p.click('#spinBtn'); await p.waitForTimeout(1400);
+  await p.click('#spinBtn'); await until(p, (m) => window.z2m.state().month > m && !window.z2m.spinning(), w2);
   ok('ручной спин', (await st(p)).month === w2 + 1);
   await p.evaluate(() => { const q = [0.1, 0.5, 0.8]; const r = Math.random; Math.random = () => (q.length ? q.shift() : r()); });
-  await p.click('#spinBtn'); await p.click('#spinBtn'); await p.waitForTimeout(150);
-  ok('второе нажатие досрочно завершает спин', (await st(p)).month === w2 + 2);
+  const rush = await spin(p);
+  ok('второе нажатие досрочно завершает спин', rush.rushed && (await st(p)).month === w2 + 2);
   await p.evaluate(() => { document.activeElement.blur(); const q = [0.1, 0.5, 0.8]; const r = Math.random; Math.random = () => (q.length ? q.shift() : r()); });
-  await p.keyboard.press('Space'); await p.waitForTimeout(1400);
+  await p.keyboard.press('Space'); await until(p, (m) => window.z2m.state().month > m && !window.z2m.spinning(), w2 + 2);
   ok('пробел крутит', (await st(p)).month === w2 + 3);
 
   /* 3. Фокус удваивает карты, вкладки переключаются */
@@ -204,7 +237,7 @@ const ok = (name, cond, extra) => { console.log((cond ? 'PASS ' : 'FAIL ') + nam
   await fix(p, { money: 100, assets: 1, deck: Object.assign({}, D0, { coin: 3 }) });
   const c0 = await p.evaluate(() => { const s = window.z2m.state(); return { money: s.money, sal: Core.salary(s), pas: Core.passive(s) }; });
   await force(p, [0.8, 0.8, 0.1]);
-  await p.click('#spinBtn'); await p.click('#spinBtn'); await p.waitForTimeout(150);
+  await spin(p);
   s = await st(p);
   ok('пара монет: пассив за 6 месяцев', c0.pas === 7 && s.money - c0.money - c0.sal - c0.pas === 42, String(s.money - c0.money - c0.sal - c0.pas));
 
@@ -212,7 +245,7 @@ const ok = (name, cond, extra) => { console.log((cond ? 'PASS ' : 'FAIL ') + nam
   await fix(p, { money: 5000, health: 80, lastForks: [], assets: 0 });
   await force(p, [0.8, 0.8, 0.1]);
   await p.click('#spinBtn');
-  await p.waitForTimeout(2200);
+  await until(p, () => !document.getElementById('forkLay').hidden);
   ok('пара Шансов открыла развилку', await p.locator('#forkLay').isVisible() && !!(await st(p)).fork, 'развилка: ' + (await st(p)).fork);
   const mFork = (await st(p)).month;
   ok('окно развилки перекрывает остальные кнопки', await p.evaluate(() => { const b = document.getElementById('autoBtn').getBoundingClientRect(); const top = document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2); return !!top.closest('#forkLay'); }));
@@ -229,7 +262,7 @@ const ok = (name, cond, extra) => { console.log((cond ? 'PASS ' : 'FAIL ') + nam
   await p.waitForTimeout(450); await p.click('#forkA');
   s = await st(p);
   ok('выбор применён: +3 зарплаты, здоровье −12', s.money === bf.money + base * 3 && Math.round(bf.health - s.health) === 12 && s.fork === null, JSON.stringify({ d: s.money - bf.money, hp: bf.health - s.health }));
-  await p.waitForTimeout(2600);
+  await until(p, (m) => window.z2m.state().month > m, mFork);
   ok('после выбора автоспин продолжился', (await st(p)).month > mFork);
   const noMoney = await p.evaluate(() => { const s = window.z2m.state(); s.fork = 'mentor'; s.money = 1; window.z2m.refresh(); return Core.fork(s).options[0].enabled; });
   ok('дорогой вариант без денег недоступен', noMoney === false);
@@ -265,10 +298,10 @@ const ok = (name, cond, extra) => { console.log((cond ? 'PASS ' : 'FAIL ') + nam
   await p.click('#adBack');
   ok('из заглушки можно вернуться к выбору без последствий', !(await p.locator('#adLay').isVisible()) && await p.locator('#forkLay').isVisible() && (await st(p)).money === g0.money && (await st(p)).flags.gold === 0);
   await p.evaluate(() => { window.z2m.adMs = 300; });
-  await p.waitForTimeout(450); await p.click('#forkG');
-  await p.waitForTimeout(200);
-  ok('пока таймер идёт, выбор не применён', (await st(p)).fork === 'overtime');
-  await p.waitForTimeout(400);
+  await p.waitForTimeout(450);
+  const gAd = await adClick(p, '#forkG');
+  ok('пока таймер идёт, выбор не применён', gAd.shown && gAd.s.fork === 'overtime');
+  await adEnd(p);
   s = await st(p);
   ok('после таймера золотой вариант сработал: деньги те же, здоровье цело', s.fork === null && s.money === g0.money + gBase * 3 && s.health === g0.health && s.flags.gold === 1 && !(await p.locator('#forkLay').isVisible()), JSON.stringify({ d: s.money - g0.money, hp: s.health - g0.health }));
   ok('цель «без золотого варианта» в этой жизни закрыта', await p.evaluate(() => Core.goalLost(window.z2m.state(), 'nogold')));
@@ -283,18 +316,18 @@ const ok = (name, cond, extra) => { console.log((cond ? 'PASS ' : 'FAIL ') + nam
 
   /* 5б. Звезда «Своего месяца»: копится пустыми месяцами, даёт выбранную тройку */
   await p.evaluate(() => document.getElementById('autoBtn').click());
-  await p.waitForTimeout(1300);
+  await idle(p);
   await skipForks(p, false);
   await fix(p, { charge: 8, reels4: false, xp: { work: 0, study: 0, health: 0, network: 0 } });
   ok('неполная звезда выключена и показывает заряд', await p.locator('#chargeBtn').isDisabled() && (await p.textContent('#chargeVal')) === '8/10');
   for (let i = 0; i < 2; i++) {
     await p.evaluate(() => { const q = [0.1, 0.5, 0.8]; const r = Math.random; Math.random = () => (q.length ? q.shift() : r()); });
-    await p.click('#spinBtn'); await p.click('#spinBtn'); await p.waitForTimeout(150);
+    await spin(p);
   }
   s = await st(p);
   ok('два пустых месяца дозарядили звезду', s.charge === 10 && await p.locator('#chargeBtn').isEnabled(), 'заряд ' + s.charge);
   await p.evaluate(() => { const q = [0.1, 0.5, 0.8]; const r = Math.random; Math.random = () => (q.length ? q.shift() : r()); });
-  await p.click('#spinBtn'); await p.click('#spinBtn'); await p.waitForTimeout(150);
+  await spin(p);
   ok('полная звезда дальше не копится', (await st(p)).charge === 10);
   const skill0 = (await st(p)).skill, m0 = (await st(p)).month;
   await p.click('#chargeBtn');
@@ -316,12 +349,12 @@ const ok = (name, cond, extra) => { console.log((cond ? 'PASS ' : 'FAIL ') + nam
   const base1 = await p.evaluate(() => Core.baseSalary(window.z2m.state()));
   await p.evaluate(() => { const q = [0.1, 0.1, 0.5]; const r = Math.random; Math.random = () => (q.length ? q.shift() : r()); });
   const mm = (await st(p)).money;
-  await p.click('#spinBtn'); await p.click('#spinBtn'); await p.waitForTimeout(150);
+  await spin(p);
   s = await st(p);
   ok('пара работы на 1-м уровне даёт 1 зарплату и поднимает символ до 2-го', s.xp.work === 25 && await p.evaluate(() => Core.level(window.z2m.state(), 'work')) === 2, 'опыт ' + s.xp.work);
   await p.evaluate(() => { const q = [0.1, 0.1, 0.5]; const r = Math.random; Math.random = () => (q.length ? q.shift() : r()); });
   const before2 = await p.evaluate(() => { const s = window.z2m.state(); return { money: s.money, sal: Core.salary(s), pas: Core.passive(s), base: Core.baseSalary(s) }; });
-  await p.click('#spinBtn'); await p.click('#spinBtn'); await p.waitForTimeout(150);
+  await spin(p);
   s = await st(p);
   ok('на 2-м уровне пара работы даёт 1,25 зарплаты', Math.round(s.money - before2.money - before2.sal - before2.pas) === Math.round(before2.base * 1.25), String(s.money - before2.money - before2.sal - before2.pas) + ' при зарплате ' + before2.base);
   await p.click('#tabBtn-deck');
@@ -336,7 +369,7 @@ const ok = (name, cond, extra) => { console.log((cond ? 'PASS ' : 'FAIL ') + nam
   await fix(p, { health: 50, money: 5000 });
   await force(p, [0.1, 0.1, 0.95, 0.95]);
   const b4 = await p.evaluate(() => { const s = window.z2m.state(); return { money: s.money, sal: Core.salary(s), pas: Core.passive(s), base: Core.baseSalary(s), hp: s.health, decay: Core.healthDecay(s) }; });
-  await p.click('#spinBtn'); await p.click('#spinBtn'); await p.waitForTimeout(150);
+  await spin(p);
   s = await st(p);
   ok('две пары дают два события: премия и счета вместе', Math.round(s.money - b4.money - b4.sal - b4.pas) === Math.round(b4.base * 1.25) - b4.base && Math.abs((b4.hp - s.health) - (3 + b4.decay)) < 0.01, JSON.stringify({ d: s.money - b4.money - b4.sal - b4.pas, hp: b4.hp - s.health }));
   ok('подсвечены все четыре барабана', (await p.locator('.reel.hit-good').count()) === 2 && (await p.locator('.reel.hit-bad').count()) === 2);
@@ -345,7 +378,7 @@ const ok = (name, cond, extra) => { console.log((cond ? 'PASS ' : 'FAIL ') + nam
   await p.click('#tabBtn-shop');
   await p.evaluate(() => { const q = [0.5, 0.5, 0.5, 0.5]; const r = Math.random; Math.random = () => (q.length ? q.shift() : r()); });
   const sk4 = (await st(p)).skill;
-  await p.click('#spinBtn'); await p.click('#spinBtn'); await p.waitForTimeout(150);
+  await spin(p);
   ok('четыре одинаковых считаются как две тройки', (await st(p)).skill === sk4 + 8, 'навык +' + ((await st(p)).skill - sk4));
   /* 5г. Множитель и другие улучшения слота */
   await fix(p, { money: 15000, reels4: false });
@@ -355,13 +388,11 @@ const ok = (name, cond, extra) => { console.log((cond ? 'PASS ' : 'FAIL ') + nam
   s = await st(p);
   ok('множитель куплен: клетка появилась, шансы видны в покупке', s.up.mult === 1 && s.money === 0 && await p.locator('#multCell').isVisible() && /×2 15%, ×3 5%/.test(await p.textContent('li[data-kind="up-mult"] p')), await p.textContent('li[data-kind="up-mult"] p'));
   await force(p, [0.1, 0.5, 0.6]);
-  await p.click('#spinBtn'); await p.click('#spinBtn'); await p.waitForTimeout(150);
+  await spin(p);
   ok('в пустой месяц множитель не крутится', (await p.textContent('#multCell')) === '×' && !(await p.evaluate(() => document.getElementById('multCell').classList.contains('on'))));
   const mq = await p.evaluate(() => { const s = window.z2m.state(); return { money: s.money, sal: Core.salary(s), pas: Core.passive(s), base: Core.baseSalary(s), mult: Core.level(s, 'work') === 2 ? 1.25 : 1 }; });
   await force(p, [0.1, 0.1, 0.5]);
-  await p.click('#spinBtn');
-  await force(p, [0.99]);
-  await p.click('#spinBtn'); await p.waitForTimeout(150);
+  await spin(p, [0.99]);
   s = await st(p);
   ok('пара работы с множителем ×3 дала тройную премию', Math.round(s.money - mq.money - mq.sal - mq.pas) === Math.round(mq.base * mq.mult * 3) && (await p.textContent('#multCell')) === '×3' && /Множитель ×3/.test(await p.textContent('#msg')), String(s.money - mq.money - mq.sal - mq.pas) + ' при зарплате ' + mq.base);
   const mb = await p.evaluate(() => {
@@ -400,7 +431,7 @@ const ok = (name, cond, extra) => { console.log((cond ? 'PASS ' : 'FAIL ') + nam
   await fix(p, { money: 1000, charge: 3, reels4: false, up: { mult: 0, star: 0, insure: 0, coach: 0, mint: 0, sick: 0, club: 0, ref: 0 } });
   const st0 = await st(p);
   await force(p, [0.1, 0.5, 0.7]);
-  await p.click('#spinBtn'); await p.click('#spinBtn'); await p.waitForTimeout(150);
+  await spin(p);
   s = await st(p);
   ok('работа, учёба и связи собрали сет: навык +2, связи +1, звезда не заряжается', s.skill === st0.skill + 2 && s.network === st0.network + 1 && s.charge === 3 && s.flags.sets.includes('intern') && /Сет «Стажировка мечты»/.test(await p.textContent('#msg')) && (await p.locator('.reel.hit-good').count()) === 3, await p.textContent('#msg'));
   await p.click('#tabBtn-deck');
@@ -410,7 +441,7 @@ const ok = (name, cond, extra) => { console.log((cond ? 'PASS ' : 'FAIL ') + nam
   await fix(p, { money: 1000, deck: Object.assign({}, D0, { wild: 1 }) });
   const jk0 = await st(p);
   await force(p, [0.99, 0.5, 0.6]);
-  await p.click('#spinBtn'); await p.click('#spinBtn'); await p.waitForTimeout(150);
+  await spin(p);
   s = await st(p);
   ok('Джокер достроил пару к первому слева символу', s.skill === jk0.skill + 1 && (await p.locator('.reel.hit-good').count()) === 2, 'навык +' + (s.skill - jk0.skill));
   const jk = await p.evaluate(() => { const a = Core.newState(); a.deck.wild = 1; const o = Core.odds(a); a.money = 30000; const cost = Core.addCost(a, 'wild'); Core.act(a, 'add:wild'); return { cost, wild: a.deck.wild, next: Core.addCost(a, 'wild'), sum: Core.SYMBOLS.reduce((x, k) => x + o[k].p, 0), bills: JSON.stringify(Core.evaluate(a, ['bill', 'wild', 'bill']).combos) }; });
@@ -418,24 +449,25 @@ const ok = (name, cond, extra) => { console.log((cond ? 'PASS ' : 'FAIL ') + nam
   await p.click('#tabBtn-shop');
   await fix(p, { money: 1000, boost: 0, boostAt: 0 });
   await p.evaluate(() => { window.z2m.adMs = 250; });
-  await p.locator('li[data-kind="boost"] .btn-buy').click();
-  ok('«Удачный год» открывает заглушку рекламы', await p.locator('#adLay').isVisible() && (await st(p)).boost === 0);
-  await p.waitForTimeout(450);
+  const bAd = await adClick(p, 'li[data-kind="boost"] .btn-buy');
+  ok('«Удачный год» открывает заглушку рекламы', bAd.shown && bAd.s.boost === 0);
+  await adEnd(p);
   const bs = await p.evaluate(() => { const s = window.z2m.state(); return { boost: s.boost, money: s.money, sal: Core.salary(s), pas: Core.passive(s), month: s.month, at: s.boostAt }; });
   await force(p, [0.1, 0.5, 0.6]);
-  await p.click('#spinBtn'); await p.click('#spinBtn'); await p.waitForTimeout(150);
+  await spin(p);
   s = await st(p);
   ok('после рекламы 6 месяцев доход ×1,5, потом 36 месяцев отдыха', bs.boost === 6 && bs.at === bs.month + 42 && s.money - bs.money === Math.round(1.5 * bs.sal) + Math.round(1.5 * bs.pas) && s.boost === 5 && /доходы ×1,5/.test(await p.textContent('#goalText')) && await p.locator('li[data-kind="boost"] .btn-buy').isDisabled(), JSON.stringify({ d: s.money - bs.money, sal: bs.sal, boost: s.boost }));
   await p.evaluate(() => { const s = window.z2m.state(); s.fork = null; s.charge = 0; s.boost = 0; window.z2m.adMs = null; window.z2m.refresh(); document.getElementById('autoBtn').click(); });
 
   /* 6. Сохранение и офлайн */
   await p.click('#autoBtn');
-  await p.evaluate((k) => { const set = Storage.prototype.setItem; Storage.prototype.setItem = function (key, val) { if (this === localStorage && key === k) { const v = JSON.parse(val); v.t = Date.now() - 30 * 60000; val = JSON.stringify(v); } set.call(this, key, val); }; }, KEY);
+  await p.evaluate((k) => { const set = Storage.prototype.setItem; Storage.prototype.setItem = function (key, val) { if (this === localStorage && key === k) { const v = JSON.parse(val); v.t = Date.now() - 30 * 60000; val = JSON.stringify(v); if (v.S) set.call(this, 'e2e-wk', String(v.S.month)); } set.call(this, key, val); }; }, KEY);
   await p.evaluate(() => { const s = window.z2m.state(); if (s.fork) s.fork = null; });
   await p.click('#autoBtn');
   await p.evaluate(() => window.z2m.refresh());
-  const wk = (await st(p)).month;
+  /* автоспин включён: спин, закончившийся между замером и перезагрузкой, сохранился бы и дал 13 месяцев */
   await p.reload(); await enter(p);
+  const wk = Number(await p.evaluate(() => localStorage.getItem('e2e-wk')));
   ok('офлайн: окно показано', await p.locator('#overlay').isVisible() && (await p.textContent('#modalTitle')) === 'Пока тебя не было');
   s = await st(p);
   ok('офлайн: 30 минут дали потолок 12 месяцев', s.month - wk === 12, 'месяцев: ' + (s.month - wk));
@@ -444,9 +476,10 @@ const ok = (name, cond, extra) => { console.log((cond ? 'PASS ' : 'FAIL ') + nam
     const gotText = await p.textContent('#modalAlt');
     const off0 = (await st(p)).money;
     await p.evaluate(() => { window.z2m.adMs = 200; });
-    await p.waitForTimeout(450); await p.click('#modalAlt');
-    const adSeen = await p.locator('#adLay').isVisible() && await p.locator('#overlay').isVisible();
     await p.waitForTimeout(450);
+    const oAd = await adClick(p, '#modalAlt');
+    const adSeen = oAd.shown && oAd.over;
+    await adEnd(p);
     const got = Number(gotText.replace(/[^0-9]/g, ''));
     ok('офлайн: за рекламу доход удваивается, окно закрывается', adSeen && got > 0 && Math.round((await st(p)).money - off0) === got && !(await p.locator('#overlay').isVisible()), gotText);
     await p.evaluate(() => { window.z2m.adMs = null; });
@@ -475,9 +508,9 @@ const ok = (name, cond, extra) => { console.log((cond ? 'PASS ' : 'FAIL ') + nam
   await p.click('#tabBtn-goals');
   ok('черта показана на вкладке целей', /Черта этой жизни: Отличник/.test(await p.textContent('#traitLine')));
   ok('наследие: опыта хватает на первый уровень капитала', (await p.textContent('#ptsLine')).endsWith(`опыт: ${pts0}`) && await p.locator('li[data-kind="perk-cash"] .btn-buy').isEnabled() && await p.locator('li[data-kind="perk-joker"] .btn-buy').isDisabled());
-  await p.locator('li[data-kind="perk-cash"] .btn-buy').click();
+  const cashBuy = await p.evaluate(() => { const m = window.z2m.state().money; document.querySelector('li[data-kind="perk-cash"] .btn-buy').click(); return window.z2m.state().money === m; });
   const mt1 = await meta(p);
-  ok('куплен «Семейный капитал»: опыт потрачен, действует со следующей жизни', mt1.pts === pts0 - 1 && mt1.perks.cash === 1 && (await st(p)).money === 0 && (await p.evaluate((pk) => Core.newState(pk).money, mt1.perks)) === 500 && /Ур\. 2 из 4/.test(await p.textContent('li[data-kind="perk-cash"] p')), JSON.stringify(mt1.perks));
+  ok('куплен «Семейный капитал»: опыт потрачен, действует со следующей жизни', mt1.pts === pts0 - 1 && mt1.perks.cash === 1 && cashBuy && (await p.evaluate((pk) => Core.newState(pk).money, mt1.perks)) === 500 && /Ур\. 2 из 4/.test(await p.textContent('li[data-kind="perk-cash"] p')), JSON.stringify(mt1.perks));
   ok('до миллиона кнопка пенсии уже на месте, но выключена: вкладка не прыгает в момент миллиона', (await st(p)).wonAt == null && await p.locator('#retireBtn').isVisible() && await p.locator('#retireBtn').isDisabled() && (await p.textContent('#retireBtn')) === 'Пенсия после миллиона');
   await p.evaluate(() => { const t = window.z2m.state(); t.fork = null; t.money = 1200000; t.month = 12 * 20; t.job = 6; window.z2m.skip(1); });
   await p.waitForTimeout(300);
@@ -527,12 +560,12 @@ const ok = (name, cond, extra) => { console.log((cond ? 'PASS ' : 'FAIL ') + nam
   /* 9. Скрытая вкладка */
   await p.evaluate(() => { const b = document.getElementById('autoBtn'); if (b.getAttribute('aria-pressed') !== 'true') b.click(); });
   await p.evaluate(() => { Object.defineProperty(document, 'hidden', { configurable: true, get: () => true }); document.dispatchEvent(new Event('visibilitychange')); });
-  await p.waitForTimeout(300);
+  await idle(p);
   const wHidden = (await st(p)).month;
   await p.waitForTimeout(2500);
   ok('в скрытой вкладке спины стоят', (await st(p)).month === wHidden);
   await p.evaluate(() => { Object.defineProperty(document, 'hidden', { configurable: true, get: () => false }); document.dispatchEvent(new Event('visibilitychange')); });
-  await p.waitForTimeout(3000);
+  await until(p, (m) => window.z2m.state().month > m || !!window.z2m.state().fork, wHidden);
   ok('после возврата спины идут', (await st(p)).month > wHidden || !!(await st(p)).fork);
   await p.close();
 
@@ -553,7 +586,7 @@ const ok = (name, cond, extra) => { console.log((cond ? 'PASS ' : 'FAIL ') + nam
   p = await mk(null, false, () => { Object.defineProperty(window, 'localStorage', { get() { throw new Error('blocked'); } }); });
   await p.waitForTimeout(500);
   await p.waitForTimeout(450); await p.click('#modalBtn');
-  await p.waitForTimeout(3200);
+  await until(p, () => window.z2m.state().month >= 1);
   ok('без localStorage игра идёт', (await st(p)).month >= 1);
   await p.close();
 
@@ -643,11 +676,13 @@ const ok = (name, cond, extra) => { console.log((cond ? 'PASS ' : 'FAIL ') + nam
   await p.evaluate(() => { const s = window.z2m.state(); s.money = 4321; s.month = 30; window.z2m.refresh(); });
   await p.click('#menuBtn');
   ok('кнопка меню в игре открывает меню', await p.locator('#menuLay').isVisible() && (await p.textContent('#menuPlay')) === 'Продолжить' && await p.locator('#menuNew').isVisible());
+  /* спин, начатый до меню, досчитывается: ждём его, потом замер */
+  await idle(p);
   const mm0 = (await st(p)).month;
   await p.waitForTimeout(2500);
   ok('меню ставит игру на паузу', (await st(p)).month === mm0);
   await p.click('#menuPlay');
-  await p.waitForTimeout(3200);
+  await until(p, (m) => window.z2m.state().month > m, mm0);
   ok('«Продолжить» возвращает в игру, слот крутится', !(await p.locator('#menuLay').isVisible()) && (await st(p)).month > mm0);
   await skipForks(p, false);
   await p.evaluate(() => { const s = window.z2m.state(); s.fork = null; s.money = 4321; window.z2m.refresh(); document.getElementById('autoBtn').click(); });
@@ -966,16 +1001,16 @@ const ok = (name, cond, extra) => { console.log((cond ? 'PASS ' : 'FAIL ') + nam
   ok('«Зарядить звезду» до 28 лет: строка на месте, кнопка выключена с подписью «С 28 лет, ещё 96 мес.»', await adRow('ad-star').isVisible() && await early.isDisabled() && /С 28 лет/.test(await early.textContent()) && /ещё 96 мес\./.test(await early.textContent()), await early.textContent());
   await fix(p, { money: 50000, charge: 0, starAt: 0, month: 0, saleAt: 0, sale: false, ads: 0, boost: 0, boostAt: 0, health: 60 });
   await p.waitForTimeout(400);
-  await adRow('ad-star').locator('.btn-buy').click();
-  const starAd = await p.locator('#adLay').isVisible() && (await st(p)).charge === 0;
-  await p.waitForTimeout(600);
+  const sAd = await adClick(p, 'li[data-kind="ad-star"] .btn-buy');
+  const starAd = sAd.shown && sAd.s.charge === 0;
+  await adEnd(p);
   s = await st(p);
   ok('«Зарядить звезду»: после ролика звезда заряжена, бонус посчитан, 24 месяца отдыха', starAd && s.charge === (await p.evaluate(() => Core.chargeMax(window.z2m.state()))) && s.ads === 1 && s.starAt === s.month + 24 && (await p.textContent('#adsHead')) === 'Бонусы · 1 из 8' && await adRow('ad-star').locator('.btn-buy').isDisabled() && /Заряжена/.test(await adRow('ad-star').locator('.btn-buy').textContent()), JSON.stringify({ charge: s.charge, ads: s.ads, starAt: s.starAt }));
   await set(p, { charge: 0 });
   ok('после звезды строка на месте и честно говорит, сколько ждать', /Отдых\s*ещё 24 мес\./.test(await adRow('ad-star').locator('.btn-buy').textContent()));
   const list0 = await p.evaluate(() => { const t = JSON.parse(JSON.stringify(window.z2m.state())); return { home: Core.costOf(t, 'home'), gym: Core.costOf(t, 'gym'), job: Core.costOf(t, 'job') }; });
-  await adRow('ad-sale').locator('.btn-buy').click();
-  await p.waitForTimeout(600);
+  await adClick(p, 'li[data-kind="ad-sale"] .btn-buy');
+  await adEnd(p);
   s = await st(p);
   const saleView = await p.evaluate(() => { const s = window.z2m.state(); const txt = (k) => (document.querySelector(`li[data-kind="${k}"] .shop-act`).dataset.sale || '') + ' ' + document.querySelector(`li[data-kind="${k}"] .btn-buy span`).textContent; return { home: Core.costOf(s, 'home'), gym: Core.costOf(s, 'gym'), card: Core.costOf(s, 'add:study'), cardList: Core.addCost(s, 'study'), th: txt('home'), tg: txt('gym'), tr: txt('reel'), tj: txt('job') }; });
   const dollars = (t) => Number(t.replace(/^−20% /, '').replace(/[^0-9]/g, ''));
@@ -1011,9 +1046,8 @@ const ok = (name, cond, extra) => { console.log((cond ? 'PASS ' : 'FAIL ') + nam
   ok('в окне черты есть «Показать ещё одну черту» с подписью, что даётся', await p.locator('#traitMore').isVisible() && await p.locator('#traitMore').isEnabled() && /Показать ещё одну черту/.test(await p.textContent('#traitMore')) && /за рекламу/i.test(await p.textContent('#traitMore')) && /Один раз за жизнь/.test(await p.textContent('#traitMore')) && (await p.locator('#traitOpts .opt').count()) === 3);
   const tr0 = (await st(p)).traitOptions;
   await p.waitForTimeout(450);
-  await p.click('#traitMore');
-  const trAd = await p.locator('#adLay').isVisible();
-  await p.waitForTimeout(600);
+  const trAd = (await adClick(p, '#traitMore')).shown;
+  await adEnd(p);
   s = await st(p);
   ok('«Четвёртая черта»: после ролика четвёртый вариант из других черт, кнопка ушла, бонус посчитан', trAd && s.traitOptions.length === 4 && tr0.every((t) => s.traitOptions.includes(t)) && new Set(s.traitOptions).size === 4 && s.trait4 === true && s.ads === 1 && !(await p.locator('#traitMore').isVisible()) && (await p.locator('#traitOpts .opt').count()) === 4, JSON.stringify(s.traitOptions));
   await p.waitForTimeout(450);
@@ -1038,20 +1072,18 @@ const ok = (name, cond, extra) => { console.log((cond ? 'PASS ' : 'FAIL ') + nam
     await q.evaluate(() => { if (document.getElementById('autoBtn').getAttribute('aria-pressed') === 'true') document.getElementById('autoBtn').click(); });
     await q.evaluate(() => { const s = window.z2m.state(); Object.assign(s, { fork: 'startup', money: 10000, health: 70, month: 60, boost: 0, boostAt: 0 }); window.z2m.refresh(); });
     await q.reload(); await enter(q);
-    /* заглушка рекламы идёт 600 мс: окно успеваем застать и на загруженной машине; после замера ждём её конца */
+    /* заглушка рекламы идёт 600 мс: открыта ли она, смотрим в той же задаче, что и нажатие; потом ждём её конца */
     await q.evaluate(() => { window.z2m.adMs = 600; });
     const label = await q.textContent('#forkG i');
     await q.waitForTimeout(450);
     await force(q, [0.42, 0.42, 0.42, 0.42]);
-    await q.click('#forkG');
-    const adShown = await q.locator('#adLay').isVisible();
-    await q.waitForTimeout(1000);
+    const adShown = (await adClick(q, '#forkG')).shown;
+    await adEnd(q);
     const afterFork = JSON.stringify(await st(q));
     await q.click('#tabBtn-shop');
     const bl = await q.textContent('li[data-kind="boost"] .btn-buy');
-    await q.locator('li[data-kind="boost"] .btn-buy').click();
-    const adShown2 = await q.locator('#adLay').isVisible();
-    await q.waitForTimeout(1000);
+    const adShown2 = (await adClick(q, 'li[data-kind="boost"] .btn-buy')).shown;
+    await adEnd(q);
     await force(q, [0.1, 0.5, 0.6, 0.5, 0.5, 0.5, 0.5, 0.5]);
     await q.evaluate(() => window.z2m.skip(1));
     const res = { label, bl, adShown, adShown2, afterFork, afterBoost: JSON.stringify(await st(q)) };
