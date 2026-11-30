@@ -947,6 +947,117 @@ const Core = (() => {
       },
     },
 
+    /* ----- тридцать с лишним ----- */
+    friendpromo: {
+      ages: [28, 38],
+      ok: (s) => s.job >= 1,
+      make(s) {
+        const p = (50 + luck(s)) / 100;
+        return {
+          title: 'Друга повысили, он зовёт к себе', text: 'Работать у друга — проверка для дружбы.',
+          a: { label: 'Пойти в его команду', note: `Навык +2. ${pct(p)}: дружба выдержит. ${pct(1 - p)}: поссоритесь, связи −3`,
+            run(st, rng) { st.skill += 2; if (rng() < p) return { text: 'Работаешь у друга, дружба цела', tone: 'good' }; st.network = Math.max(0, st.network - 3); return { text: 'Поссорились с другом на работе', tone: 'bad' }; } },
+          b: { label: 'Порадоваться за него', note: 'Связи +1', run(st) { st.network += 1; return { text: 'Отметили повышение друга', tone: 'plain' }; } },
+        };
+      },
+    },
+    secondedu: {
+      ages: [28, 40],
+      ok: (s) => s.job < JOBS.length - 1,
+      make(s) {
+        const cost = baseSalary(s) * 5;
+        return {
+          title: 'Второе высшее заочно', text: 'Сессии по ночам, курсовые по выходным.',
+          a: { label: `Поступить за ${usd(cost)}`, note: 'Навык +5, здоровье −8', cost, run(st) { st.money -= cost; st.skill += 5; hp(st, -8); return { text: 'Получил второй диплом', tone: 'good' }; } },
+          b: { label: 'Хватит одного диплома', note: NOTHING },
+        };
+      },
+    },
+    bossfight: {
+      ages: [28, 42],
+      ok: (s) => s.job >= 1,
+      make(s) {
+        const p = (45 + luck(s)) / 100;
+        return {
+          title: 'Спор с начальником на планёрке', text: 'Ты уверен, что его план не сработает. Все смотрят на тебя.',
+          a: { label: 'Стоять на своём', note: `${pct(p)}: окажешься прав, навык +1, связи +2. ${pct(1 - p)}: связи −3`,
+            run(st, rng) { if (rng() < p) { st.skill += 1; st.network += 2; return { text: 'План начальника провалился, ты был прав', tone: 'good' }; } st.network = Math.max(0, st.network - 3); return { text: 'Начальник запомнил этот спор', tone: 'bad' }; } },
+          b: { label: 'Промолчать', note: 'Здоровье −4', run(st) { hp(st, -4); return { text: 'Промолчал и долго не мог уснуть', tone: 'plain' }; } },
+        };
+      },
+    },
+    bigloan: {
+      ages: [28, 40], once: true,
+      ok: (s) => s.money >= baseSalary(s) * 6,
+      make(s) {
+        const sum = Math.round(s.money * 0.2), back = Math.round(sum * 0.3), half = Math.round(sum * 0.5), p = (55 + luck(s)) / 100;
+        return {
+          title: 'Лучший друг просит на первый взнос', text: 'Банк не даёт ипотеку без него, а квартира уходит.',
+          a: { label: `Одолжить ${usd(sum)}`, note: `${pct(p)}: вернёт с процентами, +${usd(back)}, связи +2. ${pct(1 - p)}: вернёт только половину`,
+            run(st, rng) { if (rng() < p) { st.money += back; st.network += 2; return { text: 'Друг вернул долг с процентами', tone: 'good' }; } st.money -= half; return { text: 'Друг вернул только половину', tone: 'bad' }; } },
+          b: { label: 'Отказать', note: 'Связи −1', run(st) { st.network = Math.max(0, st.network - 1); return { text: 'Отказал другу, он обиделся', tone: 'plain' }; } },
+        };
+      },
+    },
+    hobby: {
+      ages: [28, 42],
+      make(s) {
+        const b = baseSalary(s);
+        return {
+          title: 'Хобби начинает приносить деньги', text: 'Твои фотографии с выходных просят продать.',
+          a: { label: 'Брать заказы', note: `+${usd(b)}, связи +2, здоровье −6`, run(st) { st.money += b; st.network += 2; hp(st, -6); return { text: 'Хобби стало подработкой', tone: 'good' }; } },
+          b: { label: 'Оставить для души', note: 'Здоровье +6', run(st) { hp(st, 6); return { text: 'Снимаешь только для себя', tone: 'plain' }; } },
+        };
+      },
+    },
+    headhunter: {
+      ages: [30, 42],
+      ok: (s) => s.job >= 2 && s.job < JOBS.length - 1,
+      make(s) {
+        const p = (35 + luck(s)) / 100;
+        return {
+          title: 'Звонит хедхантер', text: 'Зарплата выше, но команда незнакомая и три месяца испытательного.',
+          a: { label: 'Пойти на собеседования', note: `${pct(p)}: возьмут, +1 карта Работы. ${pct(1 - p)}: не возьмут, здоровье −8`,
+            run(st, rng) { if (rng() < p) { shiftCards(st, 'work', 1); return { text: 'Перешёл в новую компанию', tone: 'good' }; } hp(st, -8); return { text: 'Пять собеседований и отказ', tone: 'bad' }; } },
+          b: { label: 'Остаться', note: 'Связи +1', run(st) { st.network += 1; return { text: 'Остался в своей команде', tone: 'plain' }; } },
+        };
+      },
+    },
+    parentsmove: {
+      ages: [30, 42], once: true,
+      make(s) {
+        const b = baseSalary(s);
+        return {
+          title: 'Родители хотят переехать поближе', text: 'Мама уже присмотрела квартиру через дорогу.',
+          a: { label: 'Через дорогу — отлично', note: `+1 карта Здоровья: ужины по воскресеньям. −${usd(b * 2)} на их ремонт`, run(st) { shiftCards(st, 'health', 1); st.money -= b * 2; return { text: 'Родители живут через дорогу', tone: 'good' }; } },
+          b: { label: 'Лучше в соседнем районе', note: 'Связи +1', run(st) { st.network += 1; return { text: 'Родители переехали в соседний район', tone: 'plain' }; } },
+        };
+      },
+    },
+    school: {
+      ages: [32, 42], once: true,
+      ok: (s) => (s.kept || []).some((e) => e.f === 'child' && s.month - e.m >= 6 * YEAR),
+      make(s) {
+        const cost = baseSalary(s) * 5;
+        return {
+          title: 'Ребёнок идёт в первый класс', text: 'Частная школа на другом конце города или обычная во дворе.',
+          a: { label: `Частная за ${usd(cost)}`, note: 'Связи +3: родительский чат там очень полезный', cost, run(st) { st.money -= cost; st.network += 3; return { text: 'Ребёнок пошёл в частную школу', tone: 'good' }; } },
+          b: { label: 'Школа во дворе', note: 'Здоровье +5: не надо возить через весь город', run(st) { hp(st, 5); return { text: 'Ребёнок пошёл в школу во дворе', tone: 'plain' }; } },
+        };
+      },
+    },
+    band: {
+      ages: [30, 42], once: true,
+      make(s) {
+        const b = baseSalary(s);
+        return {
+          title: 'Старая группа собирается снова', text: 'Барабанщик нашёл зал для репетиций.',
+          a: { label: 'Вернуться в группу', note: `Здоровье +10, связи +2, −${usd(b * 2)} на аппаратуру`, run(st) { hp(st, 10); st.network += 2; st.money -= b * 2; return { text: 'Снова играешь в группе', tone: 'good' }; } },
+          b: { label: 'Пусть играют без тебя', note: NOTHING },
+        };
+      },
+    },
+
     /* ----- вторая половина ----- */
     midlife: {
       ages: [38, 50], once: true,
@@ -1247,6 +1358,8 @@ const Core = (() => {
     midlife: 'Мотоцикл отдал знакомый', college: 'Учёба по гранту', heart: 'Обследование по страховке', mentoring: 'Взять стажёров в рабочее время',
     dacha: 'Дачу отдают даром', volunteer: 'Ходить, работа отпускает', kitten: 'Забрать, приют даёт корм', taxrefund: 'Оформить через приложение',
     newcar: 'Новая машина за счёт фирмы', parents: 'Ездить по очереди с сестрой', grandchild: 'Брать внука, сваты помогают', abroad: 'Переехать, дети оплатили дорогу',
+    secondedu: 'Учёба за счёт работодателя', hobby: 'Брать только лёгкие заказы', parentsmove: 'Через дорогу, ремонт сделал брат', school: 'Частная школа по гранту',
+    band: 'Аппаратуру дали друзья',
   };
   const GOLD_TEXT = { gamerelease: 'Прошёл игру в отгулах', inheritance: 'Принял наследство без долгов', nightshift: 'Месяц дневных смен', carrepair: 'Починил машину по гарантии', midlife: 'Мотоцикл достался даром', dacha: 'Дача досталась даром' };
   const snap = (st) => ({ money: st.money, health: st.health, network: st.network, skill: st.skill, deck: Object.assign({}, st.deck) });
