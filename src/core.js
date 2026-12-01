@@ -155,8 +155,21 @@ const Core = (() => {
     return { on: src.on === true, reserve: AUTO_RESERVES.includes(src.reserve) ? src.reserve : AUTO_RESERVES[0], job: src.job === true, kinds };
   };
 
-  /* Богатство к концу жизни даёт дополнительный опыт */
+  /* Богатство к концу жизни даёт дополнительный опыт. Считается по состоянию: деньги плюс потраченное на траты (worth) */
   const WEALTH = [5000000, 25000000, 100000000];
+
+  /* Траты: открываются после миллиона, каждая один раз, за игровые деньги по прямой цене (без скидок черт и наследия).
+     Силы не дают: доход, шансы, колода, выплаты и опыт наследия от них не меняются. Оставляют след на сцене (Art.spends)
+     и строку в летописи. Порядок — по возрастанию цены. */
+  const SPENDS = [
+    { id: 'fund', name: 'Своя стипендия', note: 'Табличка «Фонд» у дома. Студентам, не тебе', cost: 150000, line: 'Учредил стипендию своего имени' },
+    { id: 'park', name: 'Сквер с лавочкой', note: 'Дерево и лавочка для всего района', cost: 400000, line: 'Подарил городу сквер' },
+    { id: 'tower', name: 'Имя на здании', note: 'Твоё имя на фасаде высотки вдалеке', cost: 900000, line: 'Его имя теперь на здании' },
+    { id: 'yacht', name: 'Яхта', note: 'Белая яхта на воде за домом', cost: 1500000, line: 'Купил яхту' },
+    { id: 'space', name: 'Билет в космос', note: 'Ракета в небе: ты на ней был', cost: 3000000, line: 'Слетал в космос' },
+  ];
+  const SPEND_IDS = SPENDS.map((x) => x.id);
+  const SPEND_BY = Object.fromEntries(SPENDS.map((x) => [x.id, x]));
 
   const JOBS = [
     { name: 'Раздаёшь листовки', pay: 80, skill: 0 },
@@ -265,7 +278,7 @@ const Core = (() => {
   function newState(perks, life, rng, scenarios) {
     const P = normPerks(perks), start = PERKS.cash.vals[P.cash];
     const s = {
-      v: 14,
+      v: 15,
       money: start, month: 0, job: 0, skill: 0, health: 100, network: PERKS.ties.vals[P.ties],
       home: 0, assets: 0, biz: 0,
       deck: Object.assign({}, START_DECK, { study: START_DECK.study + P.school, wild: P.joker }),
@@ -279,7 +292,7 @@ const Core = (() => {
       flags: { debt: false, low: false, yes: 0, gold: 0, sets: [], quad: false },
       perks: P, life: life || 1,
       status: 'playing', peak: start, wonAt: null, won: null, earned: 0,
-      story: [], kept: [], lap: null,
+      story: [], kept: [], lap: null, spends: [],
     };
     s.lap = lapOf(s);
     const scs = Array.isArray(scenarios) ? SC_IDS.filter((id) => scenarios.includes(id)) : [];
@@ -382,6 +395,8 @@ const Core = (() => {
     if (s && s.v === 12) { s.v = 13; s.kept = []; s.lap = s.flags ? lapOf(s) : null; }
     /* v14: месяц последней развилки для тихих лет; старая жизнь отсчитывает тишину с момента загрузки */
     if (s && s.v === 13) { s.v = 14; s.forkM = s.month; }
+    /* v15: траты после миллиона; в старой жизни их ещё не было */
+    if (s && s.v === 14) { s.v = 15; s.spends = []; }
     return s;
   }
 
@@ -570,7 +585,7 @@ const Core = (() => {
     startup: {
       ok: (s) => s.money >= baseSalary(s) * 2,
       make(s) {
-        const stake = Math.round(s.money * 0.3), p = (35 + luck(s)) / 100;
+        const stake = pot(s, 0.3), p = (35 + luck(s)) / 100;
         return {
           title: 'Друг зовёт в стартап', text: '«Это как Uber, только для шаурмы». Просит вложиться.',
           a: { label: `Вложить ${usd(stake)}`, note: `${pct(p)}: вернётся втрое. ${pct(1 - p)}: сгорит`,
@@ -582,7 +597,7 @@ const Core = (() => {
     crypto: {
       ok: (s) => s.money >= baseSalary(s) * 2,
       make(s) {
-        const stake = Math.round(s.money * 0.2), p = (20 + luck(s)) / 100;
+        const stake = pot(s, 0.2), p = (20 + luck(s)) / 100;
         return {
           title: 'Монета «точно вырастет»', text: 'Таксист уверенно советует крипту.',
           a: { label: `Купить на ${usd(stake)}`, note: `${pct(p)}: вырастет в 4 раза. ${pct(1 - p)}: обнулится`,
@@ -860,7 +875,7 @@ const Core = (() => {
       ages: [24, 55],
       ok: (s) => s.money >= baseSalary(s) * 3,
       make(s) {
-        const stake = Math.round(s.money * 0.25), p = (40 + luck(s)) / 100;
+        const stake = pot(s, 0.25), p = (40 + luck(s)) / 100;
         return {
           title: 'Друг открывает кофейню, зовёт в долю', text: 'Место проходное, аренда тоже.',
           a: { label: `Войти за ${usd(stake)}`, note: `${pct(p)}: деньги вернутся и +1 карта Монеты. ${pct(1 - p)}: сгорят`,
@@ -896,7 +911,7 @@ const Core = (() => {
       ages: [25, 62],
       ok: (s) => s.network >= 5 && s.money >= baseSalary(s) * 3,
       make(s) {
-        const stake = Math.round(s.money * 0.15), p = (40 + luck(s)) / 100;
+        const stake = pot(s, 0.15), p = (40 + luck(s)) / 100;
         return {
           title: 'Знакомый шепнул про акции', text: '«Только никому».',
           a: { label: `Вложить ${usd(stake)}`, note: `${pct(p)}: вырастут в 2,5 раза. ${pct(1 - p)}: упадут до нуля`,
@@ -949,7 +964,7 @@ const Core = (() => {
       ages: [28, 40], once: true,
       ok: (s) => s.money >= baseSalary(s) * 6,
       make(s) {
-        const sum = Math.round(s.money * 0.2), back = Math.round(sum * 0.3), half = Math.round(sum * 0.5), p = (55 + luck(s)) / 100;
+        const sum = pot(s, 0.2), back = Math.round(sum * 0.3), half = Math.round(sum * 0.5), p = (55 + luck(s)) / 100;
         return {
           title: 'Лучший друг просит на первый взнос', text: 'Банк не даёт ипотеку без него, а квартира уходит.',
           a: { label: `Одолжить ${usd(sum)}`, note: `${pct(p)}: вернёт с процентами, +${usd(back)}, связи +2. ${pct(1 - p)}: вернёт только половину`,
@@ -1107,7 +1122,7 @@ const Core = (() => {
       noGold: true,
       ok: (s) => s.money >= 500,
       make(s) {
-        const loss = Math.round(s.money * 0.05);
+        const loss = pot(s, 0.05);
         return {
           title: 'Звонок из «службы безопасности банка»', text: 'Просят срочно продиктовать код из СМС.',
           a: { label: 'Продиктовать код', note: `Это мошенники: потеряешь ${usd(loss)}`, run(st) { st.money -= loss; return { text: 'Продиктовал код мошенникам', tone: 'bad' }; } },
@@ -1416,7 +1431,7 @@ const Core = (() => {
     if (s.home > home0) note(s, 'home', { i: s.home });
     if (s.assets > as0) note(s, 'asset', { i: s.assets - 1 });
     if (delta > 0) s.earned += delta;
-    if (s.money > s.peak) s.peak = s.money;
+    if (worth(s) > s.peak) s.peak = worth(s);
     track(s);
     const cards = SYMBOLS.filter((k) => s.deck[k] !== d0[k]).map((k) => ({ sym: k, n: s.deck[k] - d0[k] }));
     const res = {
@@ -1534,7 +1549,7 @@ const Core = (() => {
     /* рубеж пятилетки: сводка для ленты и новый снимок (заработок за месяц рубежа уже в счёте) */
     let lap = null;
     if (age(s) !== yearBefore && age(s) >= 25 && age(s) % 5 === 0) { lap = s.lap ? recap(s) : null; s.lap = lapOf(s); }
-    if (s.money > s.peak) s.peak = s.money;
+    if (worth(s) > s.peak) s.peak = worth(s);
     track(s);
     const milestone = bumpMilestone(s);
     const million = check(s);
@@ -1600,6 +1615,15 @@ const Core = (() => {
   }
 
   /* ---------- Покупки ---------- */
+  /* Ставка развилки как доля денег. После трат — доля состояния, но не больше наличных: иначе трата защищала бы
+     деньги от проигрыша в развилке и через цели $5/25/100 млн давала бы опыт. Без трат — ровно доля денег, как раньше */
+  const pot = (s, k) => (spentOf(s) ? Math.min(Math.round(worth(s) * k), Math.max(0, s.money)) : Math.round(s.money * k));
+  /* Траты: сколько потрачено, состояние для целей $5/25/100 млн, открыт ли раздел, цена ещё не купленной */
+  const hasSpend = (s, id) => (s.spends || []).some((e) => e.id === id);
+  const spentOf = (s) => (s.spends || []).reduce((a, e) => a + (SPEND_BY[e.id] ? SPEND_BY[e.id].cost : 0), 0);
+  const worth = (s) => s.money + spentOf(s);
+  const spendOpen = (s) => s.wonAt != null;
+  const spendCost = (s, id) => (SPEND_BY[id] && spendOpen(s) && !hasSpend(s, id) ? SPEND_BY[id].cost : null);
   const gymCost = (s) => price(s, Math.max(40, Math.round(baseSalary(s) * 0.2)));
   const homeCost = (s) => (s.home + 1 < HOMES.length ? price(s, HOMES[s.home + 1].cost) : null);
   const assetCost = (s) => (s.assets < ASSETS.length ? price(s, ASSETS[s.assets].cost) : null);
@@ -1623,6 +1647,7 @@ const Core = (() => {
     if (kind.slice(0, 4) === 'add:') return addCost(s, kind.slice(4));
     if (kind.slice(0, 4) === 'cut:') return removeCost(s, kind.slice(4));
     if (kind.slice(0, 3) === 'up:') return upCost(s, kind.slice(3));
+    if (kind.slice(0, 6) === 'spend:') return spendCost(s, kind.slice(6));
     return null;
   }
   /* Цена покупки с учётом скидки за рекламу. Ей пользуются и кнопки, и сама покупка. */
@@ -1631,7 +1656,7 @@ const Core = (() => {
     return c != null && s.sale && onSale(kind) ? Math.round(c * (1 - SALE_CUT)) : c;
   }
 
-  /* kind: job, gym, home, asset, reel, biz, add:символ, cut:символ, up:улучшение */
+  /* kind: job, gym, home, asset, reel, biz, add:символ, cut:символ, up:улучшение, spend:трата */
   function act(s, kind) {
     if (s.status !== 'playing' || s.fork || s.traitOptions || s.scOptions) return false;
     if (kind === 'job') {
@@ -1654,6 +1679,7 @@ const Core = (() => {
     else if (kind.slice(0, 4) === 'add:') { const sym = kind.slice(4); s.deck[sym] += 1; s.bought[sym] += 1; }
     else if (kind.slice(0, 3) === 'up:') { s.up[kind.slice(3)] += 1; s.charge = Math.min(s.charge, chargeMax(s)); if (kind === 'up:club') s.network += CLUB_NET; }
     else if (kind.slice(0, 4) === 'cut:') { const sym = kind.slice(4); s.deck[sym] -= 1; if (sym === 'bill') s.billsCut += 1; else s.cut += 1; }
+    else if (kind.slice(0, 6) === 'spend:') s.spends.push({ id: kind.slice(6), m: s.month });
     return true;
   }
 
@@ -1708,6 +1734,10 @@ const Core = (() => {
       : s.assets === 0 ? 'но ни разу ничего не вложил'
       : s.health < 30 ? 'но здоровье оставил на работе'
       : s.flags.debt && s.money >= 0 ? 'хотя однажды ушёл в минус'
+      : hasSpend(s, 'park') ? 'и оставил городу сквер'
+      : hasSpend(s, 'fund') ? 'и учредил стипендию своего имени'
+      : hasSpend(s, 'space') ? 'и слетал в космос'
+      : hasSpend(s, 'yacht') && s.spends.length === 1 ? 'и купил яхту, на которой не плавал'
       : forks.length >= 3 && !yes.length ? 'отказываясь от всех авантюр'
       : s.health >= 80 ? 'и до конца остался бодрячком'
       : s.wonAt != null && !s.flags.gold ? 'и ни разу не взял золото'
@@ -1731,6 +1761,8 @@ const Core = (() => {
     add(first('jackpot'), 42, 'Джекпот: мем завирусился', 'good');
     add(first('debt'), 38, 'Впервые ушёл в минус', 'bad');
     add(first('reel'), 20, 'Купил четвёртый барабан', 'good');
+    /* траты не в s.story (там предел записей), а в s.spends; полёт в космос заметнее остальных */
+    (s.spends || []).forEach((e) => { if (SPEND_BY[e.id]) add(e, e.id === 'space' ? 60 : 46, SPEND_BY[e.id].line, 'good'); });
     const lines = c.sort((x, y) => y.w - x.w).slice(0, 5).sort((x, y) => x.m - y.m || y.w - x.w)
       .map((x) => ({ age: ageAt(x.m), text: x.text, tone: x.tone }));
     return { epitaph: (sc ? sc.epi + ' ' : '') + `${head}, ${twist}.`, lines };
@@ -1781,6 +1813,7 @@ const Core = (() => {
     STORE, STORE_IDS, STORE_SHELVES, THEMES, THEME_BASE, normOwned, normTheme, ownsTheme, noAds,
     LOOK_BASE, LOOK_SLOTS, LOOK_SLOT_IDS, lookValues, ownsLook, normLook,
     AUTO_KINDS, AUTO_RESERVES, normAuto, autoBuy,
+    SPENDS, SPEND_IDS, hasSpend, spentOf, worth, spendOpen, spendCost,
     SC_BASE, SCENARIOS, SC_IDS, ownedScenarios, pickScenario,
   };
 })();

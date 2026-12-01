@@ -1132,6 +1132,14 @@ html[data-theme="dusk"] .screen { background: radial-gradient(circle at 50% 18%,
         <li data-kind="up-insure"><img alt=""><div class="shop-text"><h3></h3><p></p></div><div class="shop-act"><button class="btn btn-buy" type="button"><b></b><span></span></button></div></li>
         <li data-kind="up-mint"><img alt=""><div class="shop-text"><h3></h3><p></p></div><div class="shop-act"><button class="btn btn-buy" type="button"><b></b><span></span></button></div></li>
       </ul>
+      <h3 class="sub" data-grp="spend"><img alt=""><span class="sec-t">Траты</span><span class="sec-n" data-empty="1"></span></h3>
+      <ul class="shop" id="grp-spend">
+        <li data-kind="spend-fund"><img alt=""><div class="shop-text"><h3></h3><p></p></div><div class="shop-act"><button class="btn btn-buy" type="button"><b></b><span></span></button></div></li>
+        <li data-kind="spend-park"><img alt=""><div class="shop-text"><h3></h3><p></p></div><div class="shop-act"><button class="btn btn-buy" type="button"><b></b><span></span></button></div></li>
+        <li data-kind="spend-tower"><img alt=""><div class="shop-text"><h3></h3><p></p></div><div class="shop-act"><button class="btn btn-buy" type="button"><b></b><span></span></button></div></li>
+        <li data-kind="spend-yacht"><img alt=""><div class="shop-text"><h3></h3><p></p></div><div class="shop-act"><button class="btn btn-buy" type="button"><b></b><span></span></button></div></li>
+        <li data-kind="spend-space"><img alt=""><div class="shop-text"><h3></h3><p></p></div><div class="shop-act"><button class="btn btn-buy" type="button"><b></b><span></span></button></div></li>
+      </ul>
       <h3 class="sub" data-grp="slot"><img alt=""><span class="sec-t">Слот</span><span class="sec-n" data-empty="1"></span></h3>
       <ul class="shop" id="grp-slot">
         <li data-kind="reel"><img alt=""><div class="shop-text"><h3></h3><p></p></div><div class="shop-act"><button class="btn btn-buy" type="button"><b></b><span></span></button></div></li>
@@ -1502,8 +1510,21 @@ const Core = (() => {
     return { on: src.on === true, reserve: AUTO_RESERVES.includes(src.reserve) ? src.reserve : AUTO_RESERVES[0], job: src.job === true, kinds };
   };
 
-  /* Богатство к концу жизни даёт дополнительный опыт */
+  /* Богатство к концу жизни даёт дополнительный опыт. Считается по состоянию: деньги плюс потраченное на траты (worth) */
   const WEALTH = [5000000, 25000000, 100000000];
+
+  /* Траты: открываются после миллиона, каждая один раз, за игровые деньги по прямой цене (без скидок черт и наследия).
+     Силы не дают: доход, шансы, колода, выплаты и опыт наследия от них не меняются. Оставляют след на сцене (Art.spends)
+     и строку в летописи. Порядок — по возрастанию цены. */
+  const SPENDS = [
+    { id: 'fund', name: 'Своя стипендия', note: 'Табличка «Фонд» у дома. Студентам, не тебе', cost: 150000, line: 'Учредил стипендию своего имени' },
+    { id: 'park', name: 'Сквер с лавочкой', note: 'Дерево и лавочка для всего района', cost: 400000, line: 'Подарил городу сквер' },
+    { id: 'tower', name: 'Имя на здании', note: 'Твоё имя на фасаде высотки вдалеке', cost: 900000, line: 'Его имя теперь на здании' },
+    { id: 'yacht', name: 'Яхта', note: 'Белая яхта на воде за домом', cost: 1500000, line: 'Купил яхту' },
+    { id: 'space', name: 'Билет в космос', note: 'Ракета в небе: ты на ней был', cost: 3000000, line: 'Слетал в космос' },
+  ];
+  const SPEND_IDS = SPENDS.map((x) => x.id);
+  const SPEND_BY = Object.fromEntries(SPENDS.map((x) => [x.id, x]));
 
   const JOBS = [
     { name: 'Раздаёшь листовки', pay: 80, skill: 0 },
@@ -1612,7 +1633,7 @@ const Core = (() => {
   function newState(perks, life, rng, scenarios) {
     const P = normPerks(perks), start = PERKS.cash.vals[P.cash];
     const s = {
-      v: 14,
+      v: 15,
       money: start, month: 0, job: 0, skill: 0, health: 100, network: PERKS.ties.vals[P.ties],
       home: 0, assets: 0, biz: 0,
       deck: Object.assign({}, START_DECK, { study: START_DECK.study + P.school, wild: P.joker }),
@@ -1626,7 +1647,7 @@ const Core = (() => {
       flags: { debt: false, low: false, yes: 0, gold: 0, sets: [], quad: false },
       perks: P, life: life || 1,
       status: 'playing', peak: start, wonAt: null, won: null, earned: 0,
-      story: [], kept: [], lap: null,
+      story: [], kept: [], lap: null, spends: [],
     };
     s.lap = lapOf(s);
     const scs = Array.isArray(scenarios) ? SC_IDS.filter((id) => scenarios.includes(id)) : [];
@@ -1729,6 +1750,8 @@ const Core = (() => {
     if (s && s.v === 12) { s.v = 13; s.kept = []; s.lap = s.flags ? lapOf(s) : null; }
     /* v14: месяц последней развилки для тихих лет; старая жизнь отсчитывает тишину с момента загрузки */
     if (s && s.v === 13) { s.v = 14; s.forkM = s.month; }
+    /* v15: траты после миллиона; в старой жизни их ещё не было */
+    if (s && s.v === 14) { s.v = 15; s.spends = []; }
     return s;
   }
 
@@ -1917,7 +1940,7 @@ const Core = (() => {
     startup: {
       ok: (s) => s.money >= baseSalary(s) * 2,
       make(s) {
-        const stake = Math.round(s.money * 0.3), p = (35 + luck(s)) / 100;
+        const stake = pot(s, 0.3), p = (35 + luck(s)) / 100;
         return {
           title: 'Друг зовёт в стартап', text: '«Это как Uber, только для шаурмы». Просит вложиться.',
           a: { label: `Вложить ${usd(stake)}`, note: `${pct(p)}: вернётся втрое. ${pct(1 - p)}: сгорит`,
@@ -1929,7 +1952,7 @@ const Core = (() => {
     crypto: {
       ok: (s) => s.money >= baseSalary(s) * 2,
       make(s) {
-        const stake = Math.round(s.money * 0.2), p = (20 + luck(s)) / 100;
+        const stake = pot(s, 0.2), p = (20 + luck(s)) / 100;
         return {
           title: 'Монета «точно вырастет»', text: 'Таксист уверенно советует крипту.',
           a: { label: `Купить на ${usd(stake)}`, note: `${pct(p)}: вырастет в 4 раза. ${pct(1 - p)}: обнулится`,
@@ -2207,7 +2230,7 @@ const Core = (() => {
       ages: [24, 55],
       ok: (s) => s.money >= baseSalary(s) * 3,
       make(s) {
-        const stake = Math.round(s.money * 0.25), p = (40 + luck(s)) / 100;
+        const stake = pot(s, 0.25), p = (40 + luck(s)) / 100;
         return {
           title: 'Друг открывает кофейню, зовёт в долю', text: 'Место проходное, аренда тоже.',
           a: { label: `Войти за ${usd(stake)}`, note: `${pct(p)}: деньги вернутся и +1 карта Монеты. ${pct(1 - p)}: сгорят`,
@@ -2243,7 +2266,7 @@ const Core = (() => {
       ages: [25, 62],
       ok: (s) => s.network >= 5 && s.money >= baseSalary(s) * 3,
       make(s) {
-        const stake = Math.round(s.money * 0.15), p = (40 + luck(s)) / 100;
+        const stake = pot(s, 0.15), p = (40 + luck(s)) / 100;
         return {
           title: 'Знакомый шепнул про акции', text: '«Только никому».',
           a: { label: `Вложить ${usd(stake)}`, note: `${pct(p)}: вырастут в 2,5 раза. ${pct(1 - p)}: упадут до нуля`,
@@ -2296,7 +2319,7 @@ const Core = (() => {
       ages: [28, 40], once: true,
       ok: (s) => s.money >= baseSalary(s) * 6,
       make(s) {
-        const sum = Math.round(s.money * 0.2), back = Math.round(sum * 0.3), half = Math.round(sum * 0.5), p = (55 + luck(s)) / 100;
+        const sum = pot(s, 0.2), back = Math.round(sum * 0.3), half = Math.round(sum * 0.5), p = (55 + luck(s)) / 100;
         return {
           title: 'Лучший друг просит на первый взнос', text: 'Банк не даёт ипотеку без него, а квартира уходит.',
           a: { label: `Одолжить ${usd(sum)}`, note: `${pct(p)}: вернёт с процентами, +${usd(back)}, связи +2. ${pct(1 - p)}: вернёт только половину`,
@@ -2454,7 +2477,7 @@ const Core = (() => {
       noGold: true,
       ok: (s) => s.money >= 500,
       make(s) {
-        const loss = Math.round(s.money * 0.05);
+        const loss = pot(s, 0.05);
         return {
           title: 'Звонок из «службы безопасности банка»', text: 'Просят срочно продиктовать код из СМС.',
           a: { label: 'Продиктовать код', note: `Это мошенники: потеряешь ${usd(loss)}`, run(st) { st.money -= loss; return { text: 'Продиктовал код мошенникам', tone: 'bad' }; } },
@@ -2763,7 +2786,7 @@ const Core = (() => {
     if (s.home > home0) note(s, 'home', { i: s.home });
     if (s.assets > as0) note(s, 'asset', { i: s.assets - 1 });
     if (delta > 0) s.earned += delta;
-    if (s.money > s.peak) s.peak = s.money;
+    if (worth(s) > s.peak) s.peak = worth(s);
     track(s);
     const cards = SYMBOLS.filter((k) => s.deck[k] !== d0[k]).map((k) => ({ sym: k, n: s.deck[k] - d0[k] }));
     const res = {
@@ -2881,7 +2904,7 @@ const Core = (() => {
     /* рубеж пятилетки: сводка для ленты и новый снимок (заработок за месяц рубежа уже в счёте) */
     let lap = null;
     if (age(s) !== yearBefore && age(s) >= 25 && age(s) % 5 === 0) { lap = s.lap ? recap(s) : null; s.lap = lapOf(s); }
-    if (s.money > s.peak) s.peak = s.money;
+    if (worth(s) > s.peak) s.peak = worth(s);
     track(s);
     const milestone = bumpMilestone(s);
     const million = check(s);
@@ -2947,6 +2970,15 @@ const Core = (() => {
   }
 
   /* ---------- Покупки ---------- */
+  /* Ставка развилки как доля денег. После трат — доля состояния, но не больше наличных: иначе трата защищала бы
+     деньги от проигрыша в развилке и через цели $5/25/100 млн давала бы опыт. Без трат — ровно доля денег, как раньше */
+  const pot = (s, k) => (spentOf(s) ? Math.min(Math.round(worth(s) * k), Math.max(0, s.money)) : Math.round(s.money * k));
+  /* Траты: сколько потрачено, состояние для целей $5/25/100 млн, открыт ли раздел, цена ещё не купленной */
+  const hasSpend = (s, id) => (s.spends || []).some((e) => e.id === id);
+  const spentOf = (s) => (s.spends || []).reduce((a, e) => a + (SPEND_BY[e.id] ? SPEND_BY[e.id].cost : 0), 0);
+  const worth = (s) => s.money + spentOf(s);
+  const spendOpen = (s) => s.wonAt != null;
+  const spendCost = (s, id) => (SPEND_BY[id] && spendOpen(s) && !hasSpend(s, id) ? SPEND_BY[id].cost : null);
   const gymCost = (s) => price(s, Math.max(40, Math.round(baseSalary(s) * 0.2)));
   const homeCost = (s) => (s.home + 1 < HOMES.length ? price(s, HOMES[s.home + 1].cost) : null);
   const assetCost = (s) => (s.assets < ASSETS.length ? price(s, ASSETS[s.assets].cost) : null);
@@ -2970,6 +3002,7 @@ const Core = (() => {
     if (kind.slice(0, 4) === 'add:') return addCost(s, kind.slice(4));
     if (kind.slice(0, 4) === 'cut:') return removeCost(s, kind.slice(4));
     if (kind.slice(0, 3) === 'up:') return upCost(s, kind.slice(3));
+    if (kind.slice(0, 6) === 'spend:') return spendCost(s, kind.slice(6));
     return null;
   }
   /* Цена покупки с учётом скидки за рекламу. Ей пользуются и кнопки, и сама покупка. */
@@ -2978,7 +3011,7 @@ const Core = (() => {
     return c != null && s.sale && onSale(kind) ? Math.round(c * (1 - SALE_CUT)) : c;
   }
 
-  /* kind: job, gym, home, asset, reel, biz, add:символ, cut:символ, up:улучшение */
+  /* kind: job, gym, home, asset, reel, biz, add:символ, cut:символ, up:улучшение, spend:трата */
   function act(s, kind) {
     if (s.status !== 'playing' || s.fork || s.traitOptions || s.scOptions) return false;
     if (kind === 'job') {
@@ -3001,6 +3034,7 @@ const Core = (() => {
     else if (kind.slice(0, 4) === 'add:') { const sym = kind.slice(4); s.deck[sym] += 1; s.bought[sym] += 1; }
     else if (kind.slice(0, 3) === 'up:') { s.up[kind.slice(3)] += 1; s.charge = Math.min(s.charge, chargeMax(s)); if (kind === 'up:club') s.network += CLUB_NET; }
     else if (kind.slice(0, 4) === 'cut:') { const sym = kind.slice(4); s.deck[sym] -= 1; if (sym === 'bill') s.billsCut += 1; else s.cut += 1; }
+    else if (kind.slice(0, 6) === 'spend:') s.spends.push({ id: kind.slice(6), m: s.month });
     return true;
   }
 
@@ -3055,6 +3089,10 @@ const Core = (() => {
       : s.assets === 0 ? 'но ни разу ничего не вложил'
       : s.health < 30 ? 'но здоровье оставил на работе'
       : s.flags.debt && s.money >= 0 ? 'хотя однажды ушёл в минус'
+      : hasSpend(s, 'park') ? 'и оставил городу сквер'
+      : hasSpend(s, 'fund') ? 'и учредил стипендию своего имени'
+      : hasSpend(s, 'space') ? 'и слетал в космос'
+      : hasSpend(s, 'yacht') && s.spends.length === 1 ? 'и купил яхту, на которой не плавал'
       : forks.length >= 3 && !yes.length ? 'отказываясь от всех авантюр'
       : s.health >= 80 ? 'и до конца остался бодрячком'
       : s.wonAt != null && !s.flags.gold ? 'и ни разу не взял золото'
@@ -3078,6 +3116,8 @@ const Core = (() => {
     add(first('jackpot'), 42, 'Джекпот: мем завирусился', 'good');
     add(first('debt'), 38, 'Впервые ушёл в минус', 'bad');
     add(first('reel'), 20, 'Купил четвёртый барабан', 'good');
+    /* траты не в s.story (там предел записей), а в s.spends; полёт в космос заметнее остальных */
+    (s.spends || []).forEach((e) => { if (SPEND_BY[e.id]) add(e, e.id === 'space' ? 60 : 46, SPEND_BY[e.id].line, 'good'); });
     const lines = c.sort((x, y) => y.w - x.w).slice(0, 5).sort((x, y) => x.m - y.m || y.w - x.w)
       .map((x) => ({ age: ageAt(x.m), text: x.text, tone: x.tone }));
     return { epitaph: (sc ? sc.epi + ' ' : '') + `${head}, ${twist}.`, lines };
@@ -3128,6 +3168,7 @@ const Core = (() => {
     STORE, STORE_IDS, STORE_SHELVES, THEMES, THEME_BASE, normOwned, normTheme, ownsTheme, noAds,
     LOOK_BASE, LOOK_SLOTS, LOOK_SLOT_IDS, lookValues, ownsLook, normLook,
     AUTO_KINDS, AUTO_RESERVES, normAuto, autoBuy,
+    SPENDS, SPEND_IDS, hasSpend, spentOf, worth, spendOpen, spendCost,
     SC_BASE, SCENARIOS, SC_IDS, ownedScenarios, pickScenario,
   };
 })();
@@ -3645,11 +3686,34 @@ const Art = (() => {
     return `<g transform="translate(276 93)">${s}</g>`;
   }
 
+  /* Траты после миллиона (Core.SPENDS). ids: купленные, fresh: какие появились сейчас.
+     front: false — дальний план (ракета в небе, высотка, сквер, яхта на воде, рисуются до ближнего холма), true — табличка фонда у дома */
+  function spends(ids, fresh, front) {
+    const has = (k) => ids.includes(k);
+    const at = (k, x, y, sc, svg) => `<g transform="translate(${x} ${y}) scale(${sc})"><g class="${fresh && fresh.has(k) ? 'pop' : ''}">${svg}</g></g>`;
+    let s = '';
+    if (front) {
+      if (has('fund')) s += at('fund', 142, 173, 1, r(-1.200, -14, 2.400, 14, 1, '#8A5A3B') + r(-12, -24, 24, 11, 2, '#FFD23F', `stroke="${N}" stroke-width="1"`) + txt(0, -16, 6, N, 'ФОНД'));
+      return s;
+    }
+    if (has('space')) s += at('space', 150, 40, 1, l('M-34 26q14 -2 26 -14', '#fff', 1.600, 'stroke-dasharray="2 3" opacity=".8"')
+      + `<g transform="rotate(45)">${p('M0 -12q5 4 5 13h-10q0 -9 5 -13z', '#fff') + c(0, -4, 1.800, GLASS) + p('M-5 -1l-3 5h3zM5 -1l3 5h-3z', '#F0503C') + p('M-2.500 1.500l2.500 5 2.500 -5z', '#FF9A3C')}</g>`);
+    if (has('tower')) s += at('tower', 202, 132, 1, r(-10, -52, 20, 52, 1.500, '#DDE6F2') + r(-10, -52, 20, 52, 1.500, 'none', `stroke="${N}" stroke-width=".8" opacity=".35"`)
+      + [0, 1, 2, 3, 4, 5].map((i) => r(-7, -38 + i * 6.500, 5, 3.500, 0.6, WARM, 'opacity=".75"') + r(2, -38 + i * 6.500, 5, 3.500, 0.6, WARM, 'opacity=".75"')).join('')
+      + r(-12, -50, 24, 8, 1.500, '#FFD23F') + l('M-8 -46h16', N, 1.300, 'opacity=".7"'));
+    if (has('park')) s += at('park', 238, 127, 1.2, l('M-7 -4v-8', '#8A5A3B', 2) + c(-7, -16, 7, '#46B158') + c(-4, -19, 3, '#7FD98A', 'opacity=".6"')
+      + r(-1, -7, 15, 2, 1, '#C99A5B') + r(-1, -11, 15, 2, 1, '#C99A5B') + l('M1 -5v4M12 -5v4', N, 1.100) + r(15, -10, 5, 3.500, 0.6, '#FFD23F'));
+    if (has('yacht')) s += at('yacht', 272, 127, 1, e(0, 0, 24, 3.600, '#5FB6F0') + l('M-14 -1h28', '#fff', 0.8, 'opacity=".6"')
+      + p('M-15 -4h30l-5 5h-20z', '#fff') + r(-8, -8, 12, 4, 1, '#fff') + r(-6, -7, 2.500, 1.800, 0.4, GLASS) + r(-2, -7, 2.500, 1.800, 0.4, GLASS)
+      + l('M4 -8v-14', IRON, 1) + p('M5 -21l8 12h-8z', '#fff') + r(-15, -3, 30, 1, 0.5, '#4D7BF3'));
+    return s;
+  }
+
   /* Где и в каком масштабе стоит транспорт: машина длиной примерно в два роста человека, как в жизни */
   const VEHICLE_PLACE = [null, { x: 228, s: 1.33 }, { x: 168, s: 1.92 }, { x: 166, s: 1.92 }, { x: 164, s: 1.92 }, { x: 164, s: 1.92 }, { x: 162, s: 1.92 }];
   const VEHICLE_NAMES = ['', 'Велосипед', 'Старая малолитражка', 'Седан', 'Внедорожник', 'Спорткар', 'Суперкар'];
   return {
-    defs, palm, tree, coins, weather, backdrop, person, kin, dacha,
+    defs, palm, tree, coins, weather, backdrop, person, kin, dacha, spends,
     home: (i, style) => restyle(HOMES[i](), HOME_STYLES[style] && HOME_STYLES[style][i]),
     vehicle: (i) => `<g transform="translate(${VEHICLE_PLACE[i].x} 169) scale(${VEHICLE_PLACE[i].s})"><g>${VEHICLES[i]()}</g></g>`,
     VEHICLE_NAMES,
@@ -3936,7 +4000,7 @@ const Toon = (() => {
   let M = freshMeta();
 
   function validState(s) {
-    if (!s || s.v !== 14) return false;
+    if (!s || s.v !== 15) return false;
     if (!Array.isArray(s.story) || !s.story.every((e) => e && typeof e === 'object' && typeof e.m === 'number' && isFinite(e.m) && typeof e.k === 'string')) return false;
     const nums = ['money', 'month', 'job', 'skill', 'health', 'network', 'home', 'assets', 'billsCut', 'cut', 'ms', 'life', 'peak', 'earned', 'charge', 'boost', 'boostAt', 'ads', 'starAt', 'saleAt', 'forkM'];
     const num = (v) => typeof v === 'number' && isFinite(v);
@@ -3951,6 +4015,8 @@ const Toon = (() => {
     if (!Number.isInteger(s.up.club) || s.up.club < 0 || s.up.club > C.UPGRADES.club.costs.length || (s.up.ref !== 0 && s.up.ref !== 1)) return false;
     if (!Array.isArray(s.lastForks) || !Array.isArray(s.flags.sets)) return false;
     if (!Array.isArray(s.kept) || !s.kept.every((e) => e && Object.prototype.hasOwnProperty.call(C.TRACES, e.f) && C.TRACES[e.f].picks.includes(e.pick) && num(e.m) && e.m >= 0)) return false;
+    /* траты: каждая один раз, только известные */
+    if (!Array.isArray(s.spends) || !s.spends.every((e, i) => e && C.SPEND_IDS.includes(e.id) && num(e.m) && e.m >= 0 && s.spends.findIndex((x) => x.id === e.id) === i)) return false;
     const L = s.lap;
     if (!L || typeof L !== 'object' || !['m', 'job', 'home', 'ms', 'earned', 'yes', 'kept'].every((k) => num(L[k])) || L.m < 0 || L.m > s.month || L.kept < 0 || L.kept > s.kept.length) return false;
     if (!s.perks || !C.PERK_IDS.every((k) => num(s.perks[k]))) return false;
@@ -4023,6 +4089,11 @@ const Toon = (() => {
     mult: `<rect x="8" y="8" width="48" height="48" rx="12" fill="#FFD23F" ${st}/><path d="M22 22l20 20M42 22 22 42" fill="none" stroke="${N}" stroke-width="6" stroke-linecap="round"/>`,
     coach: `<rect x="13" y="12" width="38" height="46" rx="7" fill="#fff" ${st}/><rect x="23" y="6" width="18" height="12" rx="4" fill="#9AA3C4" ${st}/><path d="M22 31l5 5 9-10M22 46h20" fill="none" stroke="#17A865" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>`,
     biz: `<rect x="11" y="20" width="42" height="36" rx="3" fill="#FFEBC4" ${st}/><rect x="16" y="36" width="14" height="11" rx="2.500" fill="#BFEFF7" ${st}/><rect x="36" y="36" width="11" height="20" rx="2.500" fill="#A9683C" ${st}/><path d="M8 12h48v10a6 6 0 0 1-12 0 6 6 0 0 1-12 0 6 6 0 0 1-12 0 6 6 0 0 1-12 0z" fill="#fff"/><path d="M20 12h12v10a6 6 0 0 1-12 0zM44 12h12v10a6 6 0 0 1-12 0z" fill="#F0503C"/><path d="M8 12h48v10a6 6 0 0 1-12 0 6 6 0 0 1-12 0 6 6 0 0 1-12 0 6 6 0 0 1-12 0z" fill="none" ${st}/>`,
+    fund: `<rect x="29" y="34" width="6" height="24" rx="2" fill="#A9683C" ${st}/><rect x="10" y="12" width="44" height="26" rx="5" fill="#FFD23F" ${st}/><path d="M20 22h24M20 29h14" fill="none" stroke="${N}" stroke-width="4" stroke-linecap="round"/>`,
+    park: `<path d="M32 40v16" stroke="#A9683C" stroke-width="6" stroke-linecap="round"/><circle cx="32" cy="24" r="16" fill="#46B158" ${st}/><rect x="8" y="44" width="48" height="6" rx="3" fill="#C99A5B" ${st}/><path d="M13 50v7M51 50v7" stroke="${N}" stroke-width="4" stroke-linecap="round"/>`,
+    tower: `<rect x="18" y="8" width="28" height="50" rx="3" fill="#BFEFF7" ${st}/><rect x="12" y="16" width="40" height="10" rx="3" fill="#FFD23F" ${st}/><path d="M25 35h4M35 35h4M25 44h4M35 44h4" stroke="${N}" stroke-width="4" stroke-linecap="round"/>`,
+    yacht: `<path d="M32 8v32" stroke="${N}" stroke-width="3.5" stroke-linecap="round"/><path d="M34 11l16 25H34z" fill="#fff" ${st}/><path d="M6 42h52l-8 13H14z" fill="#4D7BF3" ${st}/>`,
+    space: `<path d="M32 5c10 8 13 20 10 36H22C19 25 22 13 32 5z" fill="#fff" ${st}/><circle cx="32" cy="22" r="5" fill="#BFEFF7" ${st}/><path d="M22 34l-8 10v6l9-4M42 34l8 10v6l-9-4" fill="#F0503C" ${st}/><path d="M27 46l5 12 5-12z" fill="#FF9A3C" ${st}/>`,
     star: `<path d="M32 6l7.500 16.500 18 2.200-13.500 12.300 4 17.700L32 45.500 16 54.700l4-17.700L6.500 24.700l18-2.200z" fill="#FFD23F" ${st}/>`,
   };
   const ICON = {};
@@ -4078,10 +4149,12 @@ const Toon = (() => {
     <path id="hillFar" d="M0 126 Q55 94 120 116 T250 104 T400 114 V180 H0Z"/>
     <g id="backdrop"></g>
     <g id="far"></g>
+    <g id="spendFar"></g>
     <path id="hillNear" d="M0 136 Q90 114 190 132 T400 124 V180 H0Z"/>
     <path id="ground" d="M0 142 Q200 130 400 142 V180 H0Z"/>
     <path id="groundPath" d="M0 166 Q200 154 400 166 V180 H0Z" fill="#fff" opacity=".22"/>
     <g id="home" transform="translate(-12 0)"></g>
+    <g id="spendNear"></g>
     <g id="tree"></g>
     <g id="vehicle"></g>
     <g id="coins"></g>
@@ -4094,7 +4167,7 @@ const Toon = (() => {
   /* транспорт на сцене растёт вместе с рубежами по деньгам: это только вид */
   const vehicleTier = (s) => Math.min(6, s.ms);
 
-  let lastDrawnMonth = 0, homeLevel = -1, kinWas = null;
+  let lastDrawnMonth = 0, homeLevel = -1, kinWas = null, spendWas = null;
   const keys = {};
   function part(id, key, build) {
     if (keys[id] === key) return false;
@@ -4144,6 +4217,12 @@ const Toon = (() => {
     part('coins', 'c' + coinCount(s), () => Art.coins(coinCount(s)));
     const a = C.age(s);
     part('far', tr.dacha ? 'dacha' : '', () => (tr.dacha ? Art.dacha() : ''));
+    /* траты после миллиона: дальний план и табличка у дома; новая появляется с той же «пружинкой» */
+    const sp = (s.spends || []).map((e) => e.id), spKey = sp.join();
+    const spFresh = new Set(firstTime || spendWas == null ? [] : sp.filter((x) => !spendWas.includes(x)));
+    part('spendFar', spKey, () => Art.spends(sp, spFresh, false));
+    part('spendNear', spKey, () => Art.spends(sp, spFresh, true));
+    spendWas = sp;
     /* новый след или подросший ребёнок появляются с той же «пружинкой», что дом и транспорт */
     const kinNow = Object.keys(tr).filter((k) => k !== 'sea' && k !== 'dacha').map((k) => k + ':' + tr[k]);
     const fresh = new Set(firstTime || !kinWas ? [] : kinNow.filter((x) => !kinWas.includes(x)).map((x) => x.split(':')[0]));
@@ -4783,6 +4862,11 @@ const Toon = (() => {
       pushLog(`Улучшение: ${C.UPGRADES[id].name}` + (max > 1 ? `, уровень ${S.up[id]}` : ''), S.money - before, 'plain');
       floatLabel(UP_FLOAT[id], 'plain');
       if (id === 'mult') { charAct('jump'); confetti(20, false); }
+    } else if (kind.slice(0, 6) === 'spend:') {
+      const x = C.SPENDS.find((y) => y.id === kind.slice(6));
+      pushLog(`Трата: ${x.name}`, S.money - before, 'plain');
+      floatLabel(x.name, '');
+      charAct('jump');
     } else if (card) {
       const name = C.CARD_NAME[kind.slice(4)];
       pushLog(card > 0 ? `Карта ${name} легла в колоду` : `Карта ${name} убрана из колоды`, S.money - before, 'plain');
@@ -4834,13 +4918,13 @@ const Toon = (() => {
   const shopRows = {}, deckRows = {};
   const AD_ROWS = ['boost', 'ad-star', 'ad-sale'];
   const rowOf = (li) => ({ li, act: li.querySelector('.shop-act'), h: li.querySelector('h3'), p: li.querySelector('p'), b: li.querySelector('.btn-buy'), hint: li.querySelector('small'), max: li.querySelector('.max-btn'), was: false });
-  const SHOP_ICON = { boost: 'star', 'ad-star': 'star', 'ad-sale': 'finlit', job: 'work', biz: 'biz', gym: 'gym', home: 'home', asset: 'asset', reel: 'reel', 'up-mult': 'mult', 'up-star': 'star', 'up-insure': 'finlit', 'up-coach': 'coach', 'up-mint': 'coin', 'up-sick': 'health', 'up-club': 'network', 'up-ref': 'work' };
+  const SHOP_ICON = { boost: 'star', 'ad-star': 'star', 'ad-sale': 'finlit', job: 'work', biz: 'biz', gym: 'gym', home: 'home', asset: 'asset', reel: 'reel', 'up-mult': 'mult', 'up-star': 'star', 'up-insure': 'finlit', 'up-coach': 'coach', 'up-mint': 'coin', 'up-sick': 'health', 'up-club': 'network', 'up-ref': 'work', 'spend-fund': 'fund', 'spend-park': 'park', 'spend-tower': 'tower', 'spend-yacht': 'yacht', 'spend-space': 'space' };
   document.querySelectorAll('#shop li[data-kind]').forEach((li) => {
     li.querySelector('img').src = ICON[SHOP_ICON[li.dataset.kind]];
     shopRows[li.dataset.kind] = rowOf(li);
   });
   /* разделы «Покупок» по сферам жизни, всегда открыты; у заголовка иконка и счётчик того, что можно купить сейчас */
-  const SEC_ICON = { ads: 'star', job: 'work', health: 'health', network: 'network', home: 'home', capital: 'asset', slot: 'reel' };
+  const SEC_ICON = { ads: 'star', job: 'work', health: 'health', network: 'network', home: 'home', capital: 'asset', spend: 'yacht', slot: 'reel' };
   const secs = Array.from(document.querySelectorAll('#shop > h3.sub')).map((h) => {
     h.querySelector('img').src = ICON[SEC_ICON[h.dataset.grp]];
     return { n: h.querySelector('.sec-n'), kinds: Array.from(h.nextElementSibling.querySelectorAll('li[data-kind]')).map((li) => li.dataset.kind) };
@@ -4989,6 +5073,15 @@ const Toon = (() => {
       const title = C.UPGRADES[id].name + (max > 1 && lvl ? `, уровень ${lvl} из ${max}` : '');
       if (cost != null) setRow(shopRows['up-' + id], Object.assign({ title, desc: UP_TEXT[id](lvl, max), verb: lvl ? 'Улучшить' : 'Купить' }, pay(cost)));
       else setRow(shopRows['up-' + id], { title, desc: UP_TEXT[id](lvl, max), verb: 'Куплено', price: 'максимум', done: true, progress: 1 });
+    });
+
+    /* Траты: строки на месте всю жизнь; до миллиона кнопка выключена и говорит почему, купленная остаётся на сцене */
+    const payPlain = payer(false);
+    C.SPENDS.forEach((x) => {
+      const r = shopRows['spend-' + x.id], base = { title: x.name, desc: x.note };
+      if (C.hasSpend(s, x.id)) setRow(r, Object.assign(base, { verb: 'Есть', price: 'на сцене', done: true, progress: 1 }));
+      else if (!C.spendOpen(s)) setRow(r, Object.assign(base, { verb: 'После', price: money(C.GOAL), done: true, progress: 0 }));
+      else setRow(r, Object.assign(base, { verb: 'Купить' }, payPlain(C.costOf(s, 'spend:' + x.id))));
     });
 
     /* на значке только покупки: бонусы за рекламу о себе не напоминают */
@@ -5494,7 +5587,7 @@ const Toon = (() => {
       altKeeps: true,
       altAction: () => withAd(() => {
         S.money += got; S.earned += got;
-        if (S.money > S.peak) S.peak = S.money;
+        if (C.worth(S) > S.peak) S.peak = C.worth(S);
         C.check(S);
         hideModal();
         pushLog('Удвоил доход за время отсутствия', got, 'good');
@@ -5538,7 +5631,7 @@ const Toon = (() => {
     const b = e.target.closest('li button');
     if (!b || b.disabled) return;
     const li = b.closest('li');
-    buy(li.dataset.kind.replace('up-', 'up:'), li);
+    buy(li.dataset.kind.replace('up-', 'up:').replace('spend-', 'spend:'), li);
   });
   $('deck').addEventListener('click', (e) => {
     const b = e.target.closest('button');

@@ -125,7 +125,7 @@ const ok = (name, cond, extra) => { if (cond) passed++; else { failed++; console
     await p.click('#menuPlay'); await p.waitForTimeout(500);
     const s = await st(p);
     const pts = await p.textContent('#ptsLine');
-    ok(`сохранение ${name}: перенесено без потерь`, errors.length === before && s.v === 14 && Array.isArray(s.kept) && s.kept.length === 0 && s.biz === 0 && s.up.club === 0 && s.up.ref === 0 && s.up.mint === 0 && s.up.sick === 0 && s.up.mult === ((S.up && S.up.mult) || 0) && s.sc === 'base' && s.scOptions === null && s.ads === Math.min(8, (S.flags && S.flags.gold) || 0) && s.sale === false && s.trait4 === false && s.money === S.money && s.life === S.life && s.job === S.job && s.deck.wild === 0 && s.perks.genes === 0 && new RegExp('Жизнь ' + S.life).test(menu) && !(await junk(p)), JSON.stringify({ v: s.v, money: s.money, pts, err: errors.slice(before) }));
+    ok(`сохранение ${name}: перенесено без потерь`, errors.length === before && s.v === 15 && Array.isArray(s.spends) && s.spends.length === 0 && Array.isArray(s.kept) && s.kept.length === 0 && s.biz === 0 && s.up.club === 0 && s.up.ref === 0 && s.up.mint === 0 && s.up.sick === 0 && s.up.mult === ((S.up && S.up.mult) || 0) && s.sc === 'base' && s.scOptions === null && s.ads === Math.min(8, (S.flags && S.flags.gold) || 0) && s.sale === false && s.trait4 === false && s.money === S.money && s.life === S.life && s.job === S.job && s.deck.wild === 0 && s.perks.genes === 0 && new RegExp('Жизнь ' + S.life).test(menu) && !(await junk(p)), JSON.stringify({ v: s.v, money: s.money, pts, err: errors.slice(before) }));
     if (name === 'v8') ok('сохранение v9 со старым лимитом: счётчик рекламы 12 приводится к новому лимиту 8', await p.evaluate(() => Core.migrate({ v: 9, ads: 12 }).ads) === 8);
     if (name === 'v6' || name === 'v7' || name === 'v8' || name === 'v9') {
       const head = await p.textContent('#adsHead');
@@ -166,9 +166,35 @@ const ok = (name, cond, extra) => { if (cond) passed++; else { failed++; console
     await p.reload(); await p.click('#menuPlay'); await p.waitForTimeout(500);
     s = await st(p);
     const drawn = await p.evaluate(() => ({ back: document.querySelector('#kin').children.length, front: document.querySelector('#kinFront').children.length }));
-    ok('следы: пережили сохранение и загрузку, партнёр и малыш на сцене', s.v === 14 && s.kept.length === 2 && s.kept[1].f === 'child' && drawn.back === 1 && drawn.front === 1 && errors.length === before, JSON.stringify({ kept: s.kept, drawn, err: errors.slice(before) }));
+    ok('следы: пережили сохранение и загрузку, партнёр и малыш на сцене', s.v === 15 && s.kept.length === 2 && s.kept[1].f === 'child' && drawn.back === 1 && drawn.front === 1 && errors.length === before, JSON.stringify({ kept: s.kept, drawn, err: errors.slice(before) }));
     const grown = await p.evaluate(() => { const s = window.z2m.state(); const out = []; for (const m of [130, 200, 290, 400]) { s.month = m; out.push(Core.traces(s).child); } return out.join(); });
     ok('следы: ребёнок растёт вместе с героем', grown === 'baby,kid,teen,adult', grown);
+    await p.close();
+  }
+
+  /* 2в. Сохранение v14 с миллионом: получает пустые траты; трата покупается, переживает загрузку и рисуется на сцене */
+  {
+    const before = errors.length;
+    let p = await open();
+    await p.click('#menuPlay'); await p.waitForTimeout(500); await p.click('#modalBtn'); await p.click('#autoBtn');
+    const old = await p.evaluate(() => {
+      const s = JSON.parse(JSON.stringify(window.z2m.state()));
+      Object.assign(s, { v: 14, money: 2e6, peak: 2e6, month: 360, wonAt: 350, won: { reels4: false, assets: 0, debt: false, low: false, deck: 25, gold: 0 }, asked: true, fork: null, traitOptions: null });
+      delete s.spends;
+      return s;
+    });
+    await p.close();
+    p = await open(null, JSON.stringify({ S: old, M: { seenHelp: true, auto: false }, t: Date.now() }));
+    await p.click('#menuPlay'); await p.waitForTimeout(500);
+    let s = await st(p);
+    const rows = await p.evaluate(() => Core.SPENDS.map((x) => !document.querySelector(`li[data-kind="spend-${x.id}"] .btn-buy`).disabled).join());
+    const want = await p.evaluate(() => Core.SPENDS.map((x) => x.cost <= 2e6).join()), park = await p.evaluate(() => Core.SPENDS.find((x) => x.id === 'park').cost);
+    ok('сохранение v14: перенесено в v15 с пустыми тратами, доступные траты открыты', errors.length === before && s.v === 15 && Array.isArray(s.spends) && s.spends.length === 0 && s.money === 2e6 && rows === want, JSON.stringify({ v: s.v, spends: s.spends, rows }));
+    await p.click('li[data-kind="spend-park"] .btn-buy'); await p.waitForTimeout(300);
+    await p.reload(); await p.click('#menuPlay'); await p.waitForTimeout(500);
+    s = await st(p);
+    const drawn = await p.evaluate(() => ({ far: document.querySelector('#spendFar').children.length, near: document.querySelector('#spendNear').children.length, btn: document.querySelector('li[data-kind="spend-park"] .btn-buy').textContent }));
+    ok('трата: сквер пережил загрузку, на сцене, строка «Есть»', s.spends.length === 1 && s.spends[0].id === 'park' && s.money === 2e6 - park && s.peak === 2e6 && drawn.far === 1 && drawn.near === 0 && /Есть/.test(drawn.btn) && errors.length === before && !(await junk(p)), JSON.stringify({ spends: s.spends, money: s.money, drawn }));
     await p.close();
   }
 

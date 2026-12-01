@@ -508,11 +508,34 @@ const Art = (() => {
     return `<g transform="translate(276 93)">${s}</g>`;
   }
 
+  /* Траты после миллиона (Core.SPENDS). ids: купленные, fresh: какие появились сейчас.
+     front: false — дальний план (ракета в небе, высотка, сквер, яхта на воде, рисуются до ближнего холма), true — табличка фонда у дома */
+  function spends(ids, fresh, front) {
+    const has = (k) => ids.includes(k);
+    const at = (k, x, y, sc, svg) => `<g transform="translate(${x} ${y}) scale(${sc})"><g class="${fresh && fresh.has(k) ? 'pop' : ''}">${svg}</g></g>`;
+    let s = '';
+    if (front) {
+      if (has('fund')) s += at('fund', 142, 173, 1, r(-1.200, -14, 2.400, 14, 1, '#8A5A3B') + r(-12, -24, 24, 11, 2, '#FFD23F', `stroke="${N}" stroke-width="1"`) + txt(0, -16, 6, N, 'ФОНД'));
+      return s;
+    }
+    if (has('space')) s += at('space', 150, 40, 1, l('M-34 26q14 -2 26 -14', '#fff', 1.600, 'stroke-dasharray="2 3" opacity=".8"')
+      + `<g transform="rotate(45)">${p('M0 -12q5 4 5 13h-10q0 -9 5 -13z', '#fff') + c(0, -4, 1.800, GLASS) + p('M-5 -1l-3 5h3zM5 -1l3 5h-3z', '#F0503C') + p('M-2.500 1.500l2.500 5 2.500 -5z', '#FF9A3C')}</g>`);
+    if (has('tower')) s += at('tower', 202, 132, 1, r(-10, -52, 20, 52, 1.500, '#DDE6F2') + r(-10, -52, 20, 52, 1.500, 'none', `stroke="${N}" stroke-width=".8" opacity=".35"`)
+      + [0, 1, 2, 3, 4, 5].map((i) => r(-7, -38 + i * 6.500, 5, 3.500, 0.6, WARM, 'opacity=".75"') + r(2, -38 + i * 6.500, 5, 3.500, 0.6, WARM, 'opacity=".75"')).join('')
+      + r(-12, -50, 24, 8, 1.500, '#FFD23F') + l('M-8 -46h16', N, 1.300, 'opacity=".7"'));
+    if (has('park')) s += at('park', 238, 127, 1.2, l('M-7 -4v-8', '#8A5A3B', 2) + c(-7, -16, 7, '#46B158') + c(-4, -19, 3, '#7FD98A', 'opacity=".6"')
+      + r(-1, -7, 15, 2, 1, '#C99A5B') + r(-1, -11, 15, 2, 1, '#C99A5B') + l('M1 -5v4M12 -5v4', N, 1.100) + r(15, -10, 5, 3.500, 0.6, '#FFD23F'));
+    if (has('yacht')) s += at('yacht', 272, 127, 1, e(0, 0, 24, 3.600, '#5FB6F0') + l('M-14 -1h28', '#fff', 0.8, 'opacity=".6"')
+      + p('M-15 -4h30l-5 5h-20z', '#fff') + r(-8, -8, 12, 4, 1, '#fff') + r(-6, -7, 2.500, 1.800, 0.4, GLASS) + r(-2, -7, 2.500, 1.800, 0.4, GLASS)
+      + l('M4 -8v-14', IRON, 1) + p('M5 -21l8 12h-8z', '#fff') + r(-15, -3, 30, 1, 0.5, '#4D7BF3'));
+    return s;
+  }
+
   /* Где и в каком масштабе стоит транспорт: машина длиной примерно в два роста человека, как в жизни */
   const VEHICLE_PLACE = [null, { x: 228, s: 1.33 }, { x: 168, s: 1.92 }, { x: 166, s: 1.92 }, { x: 164, s: 1.92 }, { x: 164, s: 1.92 }, { x: 162, s: 1.92 }];
   const VEHICLE_NAMES = ['', 'Велосипед', 'Старая малолитражка', 'Седан', 'Внедорожник', 'Спорткар', 'Суперкар'];
   return {
-    defs, palm, tree, coins, weather, backdrop, person, kin, dacha,
+    defs, palm, tree, coins, weather, backdrop, person, kin, dacha, spends,
     home: (i, style) => restyle(HOMES[i](), HOME_STYLES[style] && HOME_STYLES[style][i]),
     vehicle: (i) => `<g transform="translate(${VEHICLE_PLACE[i].x} 169) scale(${VEHICLE_PLACE[i].s})"><g>${VEHICLES[i]()}</g></g>`,
     VEHICLE_NAMES,

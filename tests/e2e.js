@@ -195,7 +195,7 @@ const ok = (name, cond, extra) => { console.log((cond ? 'PASS ' : 'FAIL ') + nam
   });
   ok('с Рекомендациями порог должности в строке и в счётчике навыка — из Core.jobNeed', jr.need < jr.base && jr.btn.includes(`0 из ${jr.need}`) && jr.st === `0/${jr.need}`, JSON.stringify(jr));
   const groups = await p.evaluate(() => Array.from(document.querySelectorAll('#shop > h3.sub')).map((h) => h.querySelector('.sec-t').textContent + ':' + Array.from(h.nextElementSibling.querySelectorAll('li')).map((li) => li.dataset.kind || li.id).join(',')).join(' | '));
-  ok('покупки разложены по сферам жизни в нужном порядке', groups === 'Бонусы · 0 из 8:boost,ad-star,ad-sale | Бизнес:job,biz | Здоровье:gym,up-sick | Связи:netNote,up-club,up-ref | Жильё:home | Капитал:asset,up-insure,up-mint | Слот:reel,up-mult,up-star,up-coach', groups);
+  ok('покупки разложены по сферам жизни в нужном порядке', groups === 'Бонусы · 0 из 8:boost,ad-star,ad-sale | Бизнес:job,biz | Здоровье:gym,up-sick | Связи:netNote,up-club,up-ref | Жильё:home | Капитал:asset,up-insure,up-mint | Траты:spend-fund,spend-park,spend-tower,spend-yacht,spend-space | Слот:reel,up-mult,up-star,up-coach', groups);
   /* Клуб: каждый уровень кнопкой списывает цену из Core и даёт CLUB_NET связей; после четвёртого строка «Куплено» */
   const keepNet = await p.evaluate(() => { const s = window.z2m.state(); return { network: s.network, money: s.money, job: s.job, skill: s.skill }; });
   const clubLv = [];
@@ -516,18 +516,26 @@ const ok = (name, cond, extra) => { console.log((cond ? 'PASS ' : 'FAIL ') + nam
   const mt1 = await meta(p);
   ok('куплен «Семейный капитал»: опыт потрачен, действует со следующей жизни', mt1.pts === pts0 - 1 && mt1.perks.cash === 1 && cashBuy && (await p.evaluate((pk) => Core.newState(pk).money, mt1.perks)) === 500 && /Ур\. 2 из 4/.test(await p.textContent('li[data-kind="perk-cash"] p')), JSON.stringify(mt1.perks));
   ok('до миллиона кнопка пенсии уже на месте, но выключена: вкладка не прыгает в момент миллиона', (await st(p)).wonAt == null && await p.locator('#retireBtn').isVisible() && await p.locator('#retireBtn').isDisabled() && (await p.textContent('#retireBtn')) === 'Пенсия после миллиона');
+  const spLocked = await p.evaluate(() => Core.SPENDS.map((x) => { const b = document.querySelector(`li[data-kind="spend-${x.id}"] .btn-buy`); return b.disabled && /После/.test(b.textContent); }).every(Boolean));
+  ok('траты до миллиона: строки на месте, кнопки выключены с причиной «После $1 млн»', spLocked);
   await p.evaluate(() => { const t = window.z2m.state(); t.fork = null; t.money = 1200000; t.month = 12 * 20; t.job = 6; window.z2m.skip(1); });
   await vis(p, '#overlay');
   ok('миллион жизнь не заканчивает: окно с выбором', (await p.textContent('#modalTitle')) === 'Первый миллион!' && (await st(p)).status === 'playing' && (await st(p)).wonAt === 241 && (await p.locator('#overlay .modal button:visible').count()) === 2);
   await p.reload(); await enter(p);
   ok('после перезагрузки окно миллиона второй раз не всплывает', !(await p.locator('#overlay').isVisible()) && (await st(p)).status === 'playing');
   await p.evaluate(() => { const b = document.getElementById('autoBtn'); if (b.getAttribute('aria-pressed') === 'true') b.click(); });
+  await p.click('#tabBtn-shop');
+  const sp0 = await st(p);
+  ok('после миллиона траты открылись: стипендия доступна', await p.locator('li[data-kind="spend-fund"] .btn-buy').isEnabled());
+  await p.click('li[data-kind="spend-fund"] .btn-buy'); await p.waitForTimeout(300);
+  const sp1 = await st(p), fundCost = await p.evaluate(() => Core.SPENDS[0].cost);
+  ok('трата куплена: деньги списаны, пик не упал, табличка на сцене, кнопка «Есть»', sp1.spends.length === 1 && sp1.spends[0].id === 'fund' && sp1.money === sp0.money - fundCost && sp1.peak >= sp0.peak && (await p.evaluate(() => document.querySelector('#spendNear').children.length)) === 1 && /Есть/.test(await p.textContent('li[data-kind="spend-fund"] .btn-buy')), JSON.stringify({ spends: sp1.spends, m0: sp0.money, m1: sp1.money }));
   await p.click('#tabBtn-goals');
   ok('после миллиона на вкладке целей есть кнопка пенсии', await p.locator('#retireBtn').isEnabled() && !(await p.locator('#nextBtn').isVisible()) && /миллион есть/.test(await p.textContent('#goalText')));
   await p.click('#retireBtn');
   await vis(p, '#overlay');
   ok('пенсия: заголовок с возрастом миллиона', /^Миллион в 38 лет$/.test(await p.textContent('#modalTitle')), await p.textContent('#modalTitle'));
-  ok('пенсия: эпитафия и летопись с первым миллионом', /^[А-ЯЁ].+, .+\.$/.test(await p.textContent('#modalBody .epitaph')) && (await p.textContent('#modalBody .story')).includes('Первый миллион'), await p.textContent('#modalBody'));
+  ok('пенсия: эпитафия и летопись с первым миллионом', /^[А-ЯЁ].+, .+\.$/.test(await p.textContent('#modalBody .epitaph')) && (await p.textContent('#modalBody .story')).includes('Первый миллион') && (await p.textContent('#modalBody .story')).includes('Учредил стипендию своего имени'), await p.textContent('#modalBody'));
   const met1 = await p.evaluate(() => Core.goalsMet(window.z2m.state()));
   const paid1 = (await st(p)).paid;
   const ptsA = pts0 - 1 + paid1.pts;
@@ -583,7 +591,7 @@ const ok = (name, cond, extra) => { console.log((cond ? 'PASS ' : 'FAIL ') + nam
   }, KEY);
   await p.reload(); await enter(p);
   s = await st(p);
-  ok('старое сохранение продолжилось с колодой', s.v === 14 && Array.isArray(s.kept) && s.kept.length === 0 && s.biz === 0 && s.up.club === 0 && s.up.ref === 0 && s.up.mint === 0 && s.up.sick === 0 && s.sc === 'base' && s.scOptions === null && s.ads === 0 && s.sale === false && s.trait4 === false && s.up.mult === 0 && s.flags.gold === 0 && s.deck.wild === 0 && s.perks.genes === 0 && /опыт: 1$/.test(await p.textContent('#ptsLine')) && s.money === 5200 && s.job === 2 && s.life === 2 && s.charge === 0 && s.xp.work === 0 && s.reels4 === false && s.deck.work === 8 && s.deck.study === 5 && s.deck.coin === 1 && s.deck.chance === 4 && s.deck.bill === 4 && s.trait === null, JSON.stringify({ v: s.v, money: s.money, deck: s.deck }));
+  ok('старое сохранение продолжилось с колодой', s.v === 15 && Array.isArray(s.kept) && s.kept.length === 0 && s.biz === 0 && s.up.club === 0 && s.up.ref === 0 && s.up.mint === 0 && s.up.sick === 0 && s.sc === 'base' && s.scOptions === null && s.ads === 0 && s.sale === false && s.trait4 === false && s.up.mult === 0 && s.flags.gold === 0 && s.deck.wild === 0 && s.perks.genes === 0 && /опыт: 1$/.test(await p.textContent('#ptsLine')) && s.money === 5200 && s.job === 2 && s.life === 2 && s.charge === 0 && s.xp.work === 0 && s.reels4 === false && s.deck.work === 8 && s.deck.study === 5 && s.deck.coin === 1 && s.deck.chance === 4 && s.deck.bill === 4 && s.trait === null, JSON.stringify({ v: s.v, money: s.money, deck: s.deck }));
   await p.close();
 
   /* 10. Хранилище запрещено */
@@ -1127,7 +1135,7 @@ const ok = (name, cond, extra) => { console.log((cond ? 'PASS ' : 'FAIL ') + nam
       g: h.dataset.grp, btn: !!h.querySelector('button'), img: (h.querySelector('img') || {}).src || '', open: !!h.nextElementSibling.offsetParent && !h.nextElementSibling.hidden,
     })));
     const imgs = secs.map((x) => x.img);
-    ok('разделы «Покупок»: семь сфер по порядку, все открыты, заголовок не кнопка, у каждого своя иконка', secs.map((x) => x.g).join(',') === 'ads,job,health,network,home,capital,slot' && secs.every((x) => !x.btn && x.open && x.img.startsWith('data:image/svg')) && new Set(imgs).size === imgs.length && !('fold' in (await meta(p))) && (await p.locator('#shop .fold').count()) === 0, JSON.stringify(secs.map((x) => [x.g, x.btn, x.open, x.img.length])));
+    ok('разделы «Покупок»: восемь сфер по порядку, все открыты, заголовок не кнопка, у каждого своя иконка', secs.map((x) => x.g).join(',') === 'ads,job,health,network,home,capital,spend,slot' && secs.every((x) => !x.btn && x.open && x.img.startsWith('data:image/svg')) && new Set(imgs).size === imgs.length && !('fold' in (await meta(p))) && (await p.locator('#shop .fold').count()) === 0, JSON.stringify(secs.map((x) => [x.g, x.btn, x.open, x.img.length])));
     const net = await p.evaluate(() => ({ t: document.querySelector('#netNote h3').textContent, d: document.querySelector('#netNote p').textContent, n: window.z2m.state().network, btn: document.querySelectorAll('#netNote button').length, c: [Core.NET_PCT, Core.NET_CAP, Core.LUCK_CAP] }));
     ok('«Связи»: строка-пояснение с числом связей и числами из Core, кнопки нет', net.t === `Связи: ${net.n}` && net.d.includes(`+${String(net.c[0]).replace('.', ',')}% к доходу`) && net.d.includes(`до ${net.c[1]} связей`) && net.d.includes(`до ${net.c[2]}%`) && net.btn === 0, JSON.stringify(net));
     await set(p, { money: 0 });

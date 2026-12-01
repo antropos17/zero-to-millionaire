@@ -33,7 +33,7 @@
   let M = freshMeta();
 
   function validState(s) {
-    if (!s || s.v !== 14) return false;
+    if (!s || s.v !== 15) return false;
     if (!Array.isArray(s.story) || !s.story.every((e) => e && typeof e === 'object' && typeof e.m === 'number' && isFinite(e.m) && typeof e.k === 'string')) return false;
     const nums = ['money', 'month', 'job', 'skill', 'health', 'network', 'home', 'assets', 'billsCut', 'cut', 'ms', 'life', 'peak', 'earned', 'charge', 'boost', 'boostAt', 'ads', 'starAt', 'saleAt', 'forkM'];
     const num = (v) => typeof v === 'number' && isFinite(v);
@@ -48,6 +48,8 @@
     if (!Number.isInteger(s.up.club) || s.up.club < 0 || s.up.club > C.UPGRADES.club.costs.length || (s.up.ref !== 0 && s.up.ref !== 1)) return false;
     if (!Array.isArray(s.lastForks) || !Array.isArray(s.flags.sets)) return false;
     if (!Array.isArray(s.kept) || !s.kept.every((e) => e && Object.prototype.hasOwnProperty.call(C.TRACES, e.f) && C.TRACES[e.f].picks.includes(e.pick) && num(e.m) && e.m >= 0)) return false;
+    /* траты: каждая один раз, только известные */
+    if (!Array.isArray(s.spends) || !s.spends.every((e, i) => e && C.SPEND_IDS.includes(e.id) && num(e.m) && e.m >= 0 && s.spends.findIndex((x) => x.id === e.id) === i)) return false;
     const L = s.lap;
     if (!L || typeof L !== 'object' || !['m', 'job', 'home', 'ms', 'earned', 'yes', 'kept'].every((k) => num(L[k])) || L.m < 0 || L.m > s.month || L.kept < 0 || L.kept > s.kept.length) return false;
     if (!s.perks || !C.PERK_IDS.every((k) => num(s.perks[k]))) return false;
@@ -120,6 +122,11 @@
     mult: `<rect x="8" y="8" width="48" height="48" rx="12" fill="#FFD23F" ${st}/><path d="M22 22l20 20M42 22 22 42" fill="none" stroke="${N}" stroke-width="6" stroke-linecap="round"/>`,
     coach: `<rect x="13" y="12" width="38" height="46" rx="7" fill="#fff" ${st}/><rect x="23" y="6" width="18" height="12" rx="4" fill="#9AA3C4" ${st}/><path d="M22 31l5 5 9-10M22 46h20" fill="none" stroke="#17A865" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>`,
     biz: `<rect x="11" y="20" width="42" height="36" rx="3" fill="#FFEBC4" ${st}/><rect x="16" y="36" width="14" height="11" rx="2.500" fill="#BFEFF7" ${st}/><rect x="36" y="36" width="11" height="20" rx="2.500" fill="#A9683C" ${st}/><path d="M8 12h48v10a6 6 0 0 1-12 0 6 6 0 0 1-12 0 6 6 0 0 1-12 0 6 6 0 0 1-12 0z" fill="#fff"/><path d="M20 12h12v10a6 6 0 0 1-12 0zM44 12h12v10a6 6 0 0 1-12 0z" fill="#F0503C"/><path d="M8 12h48v10a6 6 0 0 1-12 0 6 6 0 0 1-12 0 6 6 0 0 1-12 0 6 6 0 0 1-12 0z" fill="none" ${st}/>`,
+    fund: `<rect x="29" y="34" width="6" height="24" rx="2" fill="#A9683C" ${st}/><rect x="10" y="12" width="44" height="26" rx="5" fill="#FFD23F" ${st}/><path d="M20 22h24M20 29h14" fill="none" stroke="${N}" stroke-width="4" stroke-linecap="round"/>`,
+    park: `<path d="M32 40v16" stroke="#A9683C" stroke-width="6" stroke-linecap="round"/><circle cx="32" cy="24" r="16" fill="#46B158" ${st}/><rect x="8" y="44" width="48" height="6" rx="3" fill="#C99A5B" ${st}/><path d="M13 50v7M51 50v7" stroke="${N}" stroke-width="4" stroke-linecap="round"/>`,
+    tower: `<rect x="18" y="8" width="28" height="50" rx="3" fill="#BFEFF7" ${st}/><rect x="12" y="16" width="40" height="10" rx="3" fill="#FFD23F" ${st}/><path d="M25 35h4M35 35h4M25 44h4M35 44h4" stroke="${N}" stroke-width="4" stroke-linecap="round"/>`,
+    yacht: `<path d="M32 8v32" stroke="${N}" stroke-width="3.5" stroke-linecap="round"/><path d="M34 11l16 25H34z" fill="#fff" ${st}/><path d="M6 42h52l-8 13H14z" fill="#4D7BF3" ${st}/>`,
+    space: `<path d="M32 5c10 8 13 20 10 36H22C19 25 22 13 32 5z" fill="#fff" ${st}/><circle cx="32" cy="22" r="5" fill="#BFEFF7" ${st}/><path d="M22 34l-8 10v6l9-4M42 34l8 10v6l-9-4" fill="#F0503C" ${st}/><path d="M27 46l5 12 5-12z" fill="#FF9A3C" ${st}/>`,
     star: `<path d="M32 6l7.500 16.500 18 2.200-13.500 12.300 4 17.700L32 45.500 16 54.700l4-17.700L6.500 24.700l18-2.200z" fill="#FFD23F" ${st}/>`,
   };
   const ICON = {};
@@ -175,10 +182,12 @@
     <path id="hillFar" d="M0 126 Q55 94 120 116 T250 104 T400 114 V180 H0Z"/>
     <g id="backdrop"></g>
     <g id="far"></g>
+    <g id="spendFar"></g>
     <path id="hillNear" d="M0 136 Q90 114 190 132 T400 124 V180 H0Z"/>
     <path id="ground" d="M0 142 Q200 130 400 142 V180 H0Z"/>
     <path id="groundPath" d="M0 166 Q200 154 400 166 V180 H0Z" fill="#fff" opacity=".22"/>
     <g id="home" transform="translate(-12 0)"></g>
+    <g id="spendNear"></g>
     <g id="tree"></g>
     <g id="vehicle"></g>
     <g id="coins"></g>
@@ -191,7 +200,7 @@
   /* транспорт на сцене растёт вместе с рубежами по деньгам: это только вид */
   const vehicleTier = (s) => Math.min(6, s.ms);
 
-  let lastDrawnMonth = 0, homeLevel = -1, kinWas = null;
+  let lastDrawnMonth = 0, homeLevel = -1, kinWas = null, spendWas = null;
   const keys = {};
   function part(id, key, build) {
     if (keys[id] === key) return false;
@@ -241,6 +250,12 @@
     part('coins', 'c' + coinCount(s), () => Art.coins(coinCount(s)));
     const a = C.age(s);
     part('far', tr.dacha ? 'dacha' : '', () => (tr.dacha ? Art.dacha() : ''));
+    /* траты после миллиона: дальний план и табличка у дома; новая появляется с той же «пружинкой» */
+    const sp = (s.spends || []).map((e) => e.id), spKey = sp.join();
+    const spFresh = new Set(firstTime || spendWas == null ? [] : sp.filter((x) => !spendWas.includes(x)));
+    part('spendFar', spKey, () => Art.spends(sp, spFresh, false));
+    part('spendNear', spKey, () => Art.spends(sp, spFresh, true));
+    spendWas = sp;
     /* новый след или подросший ребёнок появляются с той же «пружинкой», что дом и транспорт */
     const kinNow = Object.keys(tr).filter((k) => k !== 'sea' && k !== 'dacha').map((k) => k + ':' + tr[k]);
     const fresh = new Set(firstTime || !kinWas ? [] : kinNow.filter((x) => !kinWas.includes(x)).map((x) => x.split(':')[0]));
@@ -880,6 +895,11 @@
       pushLog(`Улучшение: ${C.UPGRADES[id].name}` + (max > 1 ? `, уровень ${S.up[id]}` : ''), S.money - before, 'plain');
       floatLabel(UP_FLOAT[id], 'plain');
       if (id === 'mult') { charAct('jump'); confetti(20, false); }
+    } else if (kind.slice(0, 6) === 'spend:') {
+      const x = C.SPENDS.find((y) => y.id === kind.slice(6));
+      pushLog(`Трата: ${x.name}`, S.money - before, 'plain');
+      floatLabel(x.name, '');
+      charAct('jump');
     } else if (card) {
       const name = C.CARD_NAME[kind.slice(4)];
       pushLog(card > 0 ? `Карта ${name} легла в колоду` : `Карта ${name} убрана из колоды`, S.money - before, 'plain');
@@ -931,13 +951,13 @@
   const shopRows = {}, deckRows = {};
   const AD_ROWS = ['boost', 'ad-star', 'ad-sale'];
   const rowOf = (li) => ({ li, act: li.querySelector('.shop-act'), h: li.querySelector('h3'), p: li.querySelector('p'), b: li.querySelector('.btn-buy'), hint: li.querySelector('small'), max: li.querySelector('.max-btn'), was: false });
-  const SHOP_ICON = { boost: 'star', 'ad-star': 'star', 'ad-sale': 'finlit', job: 'work', biz: 'biz', gym: 'gym', home: 'home', asset: 'asset', reel: 'reel', 'up-mult': 'mult', 'up-star': 'star', 'up-insure': 'finlit', 'up-coach': 'coach', 'up-mint': 'coin', 'up-sick': 'health', 'up-club': 'network', 'up-ref': 'work' };
+  const SHOP_ICON = { boost: 'star', 'ad-star': 'star', 'ad-sale': 'finlit', job: 'work', biz: 'biz', gym: 'gym', home: 'home', asset: 'asset', reel: 'reel', 'up-mult': 'mult', 'up-star': 'star', 'up-insure': 'finlit', 'up-coach': 'coach', 'up-mint': 'coin', 'up-sick': 'health', 'up-club': 'network', 'up-ref': 'work', 'spend-fund': 'fund', 'spend-park': 'park', 'spend-tower': 'tower', 'spend-yacht': 'yacht', 'spend-space': 'space' };
   document.querySelectorAll('#shop li[data-kind]').forEach((li) => {
     li.querySelector('img').src = ICON[SHOP_ICON[li.dataset.kind]];
     shopRows[li.dataset.kind] = rowOf(li);
   });
   /* разделы «Покупок» по сферам жизни, всегда открыты; у заголовка иконка и счётчик того, что можно купить сейчас */
-  const SEC_ICON = { ads: 'star', job: 'work', health: 'health', network: 'network', home: 'home', capital: 'asset', slot: 'reel' };
+  const SEC_ICON = { ads: 'star', job: 'work', health: 'health', network: 'network', home: 'home', capital: 'asset', spend: 'yacht', slot: 'reel' };
   const secs = Array.from(document.querySelectorAll('#shop > h3.sub')).map((h) => {
     h.querySelector('img').src = ICON[SEC_ICON[h.dataset.grp]];
     return { n: h.querySelector('.sec-n'), kinds: Array.from(h.nextElementSibling.querySelectorAll('li[data-kind]')).map((li) => li.dataset.kind) };
@@ -1086,6 +1106,15 @@
       const title = C.UPGRADES[id].name + (max > 1 && lvl ? `, уровень ${lvl} из ${max}` : '');
       if (cost != null) setRow(shopRows['up-' + id], Object.assign({ title, desc: UP_TEXT[id](lvl, max), verb: lvl ? 'Улучшить' : 'Купить' }, pay(cost)));
       else setRow(shopRows['up-' + id], { title, desc: UP_TEXT[id](lvl, max), verb: 'Куплено', price: 'максимум', done: true, progress: 1 });
+    });
+
+    /* Траты: строки на месте всю жизнь; до миллиона кнопка выключена и говорит почему, купленная остаётся на сцене */
+    const payPlain = payer(false);
+    C.SPENDS.forEach((x) => {
+      const r = shopRows['spend-' + x.id], base = { title: x.name, desc: x.note };
+      if (C.hasSpend(s, x.id)) setRow(r, Object.assign(base, { verb: 'Есть', price: 'на сцене', done: true, progress: 1 }));
+      else if (!C.spendOpen(s)) setRow(r, Object.assign(base, { verb: 'После', price: money(C.GOAL), done: true, progress: 0 }));
+      else setRow(r, Object.assign(base, { verb: 'Купить' }, payPlain(C.costOf(s, 'spend:' + x.id))));
     });
 
     /* на значке только покупки: бонусы за рекламу о себе не напоминают */
@@ -1591,7 +1620,7 @@
       altKeeps: true,
       altAction: () => withAd(() => {
         S.money += got; S.earned += got;
-        if (S.money > S.peak) S.peak = S.money;
+        if (C.worth(S) > S.peak) S.peak = C.worth(S);
         C.check(S);
         hideModal();
         pushLog('Удвоил доход за время отсутствия', got, 'good');
@@ -1635,7 +1664,7 @@
     const b = e.target.closest('li button');
     if (!b || b.disabled) return;
     const li = b.closest('li');
-    buy(li.dataset.kind.replace('up-', 'up:'), li);
+    buy(li.dataset.kind.replace('up-', 'up:').replace('spend-', 'spend:'), li);
   });
   $('deck').addEventListener('click', (e) => {
     const b = e.target.closest('button');

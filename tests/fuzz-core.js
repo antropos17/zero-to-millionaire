@@ -3,7 +3,7 @@ const Core = require('../src/core.js');
 function mulberry(seed) { let a = seed >>> 0; return () => { a |= 0; a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 const bad = {};
 const note = (k, d) => { if (!bad[k]) { bad[k] = { n: 0, d }; } bad[k].n += 1; };
-const KINDS = ['job', 'gym', 'home', 'asset', 'reel', 'add:study', 'add:health', 'add:network', 'add:chance', 'add:wild', 'add:work', 'add:coin', 'add:bill', 'cut:study', 'cut:health', 'cut:network', 'cut:chance', 'cut:bill', 'cut:work', 'cut:coin', 'cut:wild', 'up:mult', 'up:star', 'up:insure', 'up:coach', 'up:mint', 'up:sick', 'up:club', 'up:ref', 'biz', 'up:nope', 'nope', ''];
+const KINDS = ['job', 'gym', 'home', 'asset', 'reel', 'add:study', 'add:health', 'add:network', 'add:chance', 'add:wild', 'add:work', 'add:coin', 'add:bill', 'cut:study', 'cut:health', 'cut:network', 'cut:chance', 'cut:bill', 'cut:work', 'cut:coin', 'cut:wild', 'up:mult', 'up:star', 'up:insure', 'up:coach', 'up:mint', 'up:sick', 'up:club', 'up:ref', 'biz', 'spend:fund', 'spend:park', 'spend:tower', 'spend:yacht', 'spend:space', 'spend:nope', 'up:nope', 'nope', ''];
 function check(s, where) {
   const fin = (v) => typeof v === 'number' && isFinite(v);
   for (const k of ['money', 'month', 'job', 'skill', 'health', 'network', 'home', 'assets', 'charge', 'boost', 'boostAt', 'ms', 'peak', 'earned', 'ads', 'starAt', 'saleAt']) if (!fin(s[k])) note('не число: ' + k, where);
@@ -87,7 +87,7 @@ function autoCheck(s, rules, where) {
   const s = Core.newState(), old = JSON.parse(JSON.stringify(s));
   old.v = 10; delete old.up.club; delete old.up.ref; delete old.biz;
   const m = Core.migrate(old);
-  if (m.v !== 14 || m.up.club !== 0 || m.up.ref !== 0 || JSON.stringify(Object.assign({}, s, m)) !== JSON.stringify(s)) note('миграция v10 → v11', JSON.stringify(m.up));
+  if (m.v !== 15 || m.up.club !== 0 || m.up.ref !== 0 || JSON.stringify(Object.assign({}, s, m)) !== JSON.stringify(s)) note('миграция v10 → v11', JSON.stringify(m.up));
   const f = Core.newState(); f.money = 1e6;
   for (let i = 0; i < 4; i++) if (!Core.act(f, 'up:club')) note('Клуб не покупается', String(i));
   if (Core.act(f, 'up:club') || f.network !== Core.CLUB_NET * 4) note('Клуб: уровней или связей не столько', `${f.up.club}/${f.network}`);
@@ -97,7 +97,7 @@ function autoCheck(s, rules, where) {
   const s = Core.newState(), old = JSON.parse(JSON.stringify(s));
   old.v = 11; delete old.biz;
   const m = Core.migrate(old);
-  if (m.v !== 14 || m.biz !== 0 || JSON.stringify(Object.assign({}, s, m)) !== JSON.stringify(s) || Object.keys(m).length !== Object.keys(s).length) note('миграция v11 → v12', JSON.stringify({ v: m.v, biz: m.biz }));
+  if (m.v !== 15 || m.biz !== 0 || JSON.stringify(Object.assign({}, s, m)) !== JSON.stringify(s) || Object.keys(m).length !== Object.keys(s).length) note('миграция v11 → v12', JSON.stringify({ v: m.v, biz: m.biz }));
   const f = Core.newState(); f.money = 1e6;
   for (let i = 0; i < Core.BIZ.length; i++) if (!Core.act(f, 'biz')) note('дело не покупается', String(i));
   if (Core.act(f, 'biz') || f.biz !== Core.BIZ.length || Core.costOf(f, 'biz') !== null) note('дело: ступеней не столько', String(f.biz));
@@ -109,14 +109,35 @@ function autoCheck(s, rules, where) {
   old.v = 12; delete old.kept;
   old.story = [{ m: 90, k: 'fork', t: 'Свадьба', pick: 'yes', d: -500 }];
   const m = Core.migrate(old);
-  if (m.v !== 14 || !Array.isArray(m.kept) || m.kept.length || JSON.stringify(m.lap) !== JSON.stringify(s.lap) || Object.keys(m).length !== Object.keys(s).length) note('миграция v12 → v13', JSON.stringify({ v: m.v, kept: m.kept, lap: m.lap }));
+  if (m.v !== 15 || !Array.isArray(m.kept) || m.kept.length || JSON.stringify(m.lap) !== JSON.stringify(s.lap) || Object.keys(m).length !== Object.keys(s).length) note('миграция v12 → v13', JSON.stringify({ v: m.v, kept: m.kept, lap: m.lap }));
 }
 /* миграция v13 → v14: тишина для тихих лет отсчитывается с момента загрузки, остальное не меняется */
 {
   const s = Core.newState(); s.month = 130; s.forkM = 130;
   const old = JSON.parse(JSON.stringify(s)); old.v = 13; delete old.forkM;
   const m = Core.migrate(old);
-  if (m.v !== 14 || m.forkM !== 130 || JSON.stringify(Object.assign({}, s, m)) !== JSON.stringify(s) || Object.keys(m).length !== Object.keys(s).length) note('миграция v13 → v14', JSON.stringify({ v: m.v, forkM: m.forkM }));
+  if (m.v !== 15 || m.forkM !== 130 || JSON.stringify(Object.assign({}, s, m)) !== JSON.stringify(s) || Object.keys(m).length !== Object.keys(s).length) note('миграция v13 → v14', JSON.stringify({ v: m.v, forkM: m.forkM }));
+}
+/* миграция v14 → v15: старая жизнь получает пустой список трат, остальное не меняется */
+{
+  const s = Core.newState(), old = JSON.parse(JSON.stringify(s));
+  old.v = 14; delete old.spends;
+  const m = Core.migrate(old);
+  if (m.v !== 15 || !Array.isArray(m.spends) || m.spends.length || JSON.stringify(Object.assign({}, s, m)) !== JSON.stringify(s) || Object.keys(m).length !== Object.keys(s).length) note('миграция v14 → v15', JSON.stringify({ v: m.v, spends: m.spends }));
+}
+/* траты: до миллиона не покупаются; после — каждая один раз за свою цену, доход, шансы, колода и состояние для целей не меняются */
+{
+  const f = Core.newState(); f.money = 5e7;
+  if (Core.SPEND_IDS.some((id) => Core.act(f, 'spend:' + id) || Core.costOf(f, 'spend:' + id) != null) || f.money !== 5e7) note('трата до миллиона', JSON.stringify(f.spends));
+  Core.check(f);
+  const total = Core.SPENDS.reduce((a, x) => a + x.cost, 0), w0 = Core.worth(f);
+  const look = (t) => JSON.stringify([Core.salary(t), Core.passive(t), Core.expected(t), Core.odds(t), t.deck, Core.luck(t)]), before = look(f);
+  for (const id of Core.SPEND_IDS) if (!Core.act(f, 'spend:' + id)) note('трата не покупается', id);
+  if (Core.SPEND_IDS.some((id) => Core.act(f, 'spend:' + id)) || f.money !== 5e7 - total || Core.spentOf(f) !== total) note('траты: цены или повтор не так', String(f.money));
+  if (look(f) !== before) note('трата изменила доход, шансы или колоду', '');
+  if (Core.worth(f) !== w0) note('трата изменила состояние для целей', `${w0}->${Core.worth(f)}`);
+  const p0 = f.peak; Core.spin(f, mulberry(4));
+  if (f.peak < p0 || f.peak < Core.worth(f)) note('пик упал после трат', `${p0}->${f.peak}`);
 }
 /* тихие годы: в 28–42 после QUIET.wait месяцев без развилки следующий месяц её приносит, вне окна и в отсутствие игрока — нет */
 {
@@ -203,6 +224,7 @@ for (let i = 0; i < N; i++) {
         const done = Core.act(s, kind);
         if (kind === 'biz' && done && (m0 < c || s.money !== m0 - c || s.money < 0 || s.biz !== b0 + 1)) note('покупка дела не так', `${m0}-${c}->${s.money}`);
         if (kind === 'biz' && !done && s.biz !== b0) note('дело изменилось без покупки', String(b0));
+        if (kind.slice(0, 6) === 'spend:' && done && (s.wonAt == null || m0 < c || s.money !== m0 - c || s.money < 0 || Core.worth(s) !== m0 + Core.spentOf(s) - c)) note('трата не так', `${kind} ${m0}-${c}->${s.money}`);
       }
       if (style === 2 && rng() < 0.3) s.money -= Math.round(rng() * 5000);
       /* богатые жизни: так проверяются поздние состояния, все улучшения и миллионы */
@@ -225,6 +247,7 @@ for (let i = 0; i < N; i++) {
       if (res && /undefined|NaN/.test(JSON.stringify(res))) note('плохой итог спина', JSON.stringify(res).slice(0, 120));
       steps++;
       check(s, 'спин');
+      if (s.peak < Core.worth(s)) note('пик ниже состояния', `${s.peak}/${Core.worth(s)}`);
       if (rules) { autoCheck(s, rules, 'автопокупки, месяц ' + s.month); check(s, 'автопокупки'); }
       if (rng() < 0.002) { s = Core.migrate(JSON.parse(JSON.stringify(s))); check(s, 'пересохранение'); }
     } catch (e) { note('исключение: ' + e.message, (e.stack || '').split('\n')[1]); break; }
