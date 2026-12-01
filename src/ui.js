@@ -33,9 +33,9 @@
   let M = freshMeta();
 
   function validState(s) {
-    if (!s || s.v !== 13) return false;
+    if (!s || s.v !== 14) return false;
     if (!Array.isArray(s.story) || !s.story.every((e) => e && typeof e === 'object' && typeof e.m === 'number' && isFinite(e.m) && typeof e.k === 'string')) return false;
-    const nums = ['money', 'month', 'job', 'skill', 'health', 'network', 'home', 'assets', 'billsCut', 'cut', 'ms', 'life', 'peak', 'earned', 'charge', 'boost', 'boostAt', 'ads', 'starAt', 'saleAt'];
+    const nums = ['money', 'month', 'job', 'skill', 'health', 'network', 'home', 'assets', 'billsCut', 'cut', 'ms', 'life', 'peak', 'earned', 'charge', 'boost', 'boostAt', 'ads', 'starAt', 'saleAt', 'forkM'];
     const num = (v) => typeof v === 'number' && isFinite(v);
     if (!nums.every((k) => num(s[k]))) return false;
     if (!s.xp || !C.LEVELED.every((k) => num(s.xp[k])) || typeof s.reels4 !== 'boolean') return false;
@@ -1130,9 +1130,11 @@
     if (sym === 'wild') return 'Достраивает самую большую группу, кроме Счетов. Свои события не даёт';
     return 'Зарплаты и здоровье: ' + tail(row((f) => `${num(f.salaries).replace('-', '−')} и −${Math.abs(f.health)}`));
   }
+  /* тихие годы: сколько спинов до развилки по правилу */
+  const quietText = (n) => (n == null ? '' : n === 1 ? ' Тихие годы: следующий месяц принесёт развилку.' : ` Тихие годы: развилка не позже чем через ${monthsTxt(n)}.`);
   let oddsKey = '';
   function renderOdds() {
-    const key = [S.focus, S.reels4, S.up.mult, S.up.insure, S.up.mint, S.up.sick].concat(C.SYMBOLS.map((k) => S.deck[k]), C.LEVELED.map((k) => S.xp[k])).join(':');
+    const key = [C.quietLeft(S), S.focus, S.reels4, S.up.mult, S.up.insure, S.up.mint, S.up.sick].concat(C.SYMBOLS.map((k) => S.deck[k]), C.LEVELED.map((k) => S.xp[k])).join(':');
     if (key === oddsKey) return;
     oddsKey = key;
     const o = C.odds(S), four = o.reels === 4;
@@ -1146,7 +1148,8 @@
     $('sets').innerHTML = C.SETS.map((t) =>
       `<li><img src="${ICON.star}" alt=""><div class="o-head">${esc(t.name)}<span>${pf2.format(o.sets[t.id] * 100)}%</span></div><div class="o-desc"><span class="o-syms">${t.syms.map((k) => `<img src="${ICON[k]}" alt="">`).join('')}</span>${t.syms.map((k) => NAMES[k]).join(' + ')}: ${fxText(t.fx)}.</div></li>`).join('');
     $('oddsAny').textContent = `Барабанов ${o.reels}. Шанс, что спин даст хоть какое-то событие: ${pf.format(o.any * 100)}%.`
-      + (S.up.mult ? ` Множитель в месяц с хорошим событием: ${C.multTable(S).map((r) => `×${r[0]} ${r[1]}%`).join(', ')}.` : '');
+      + (S.up.mult ? ` Множитель в месяц с хорошим событием: ${C.multTable(S).map((r) => `×${r[0]} ${r[1]}%`).join(', ')}.` : '')
+      + quietText(C.quietLeft(S));
   }
 
   function renderLog() {

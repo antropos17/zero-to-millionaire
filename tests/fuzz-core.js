@@ -87,7 +87,7 @@ function autoCheck(s, rules, where) {
   const s = Core.newState(), old = JSON.parse(JSON.stringify(s));
   old.v = 10; delete old.up.club; delete old.up.ref; delete old.biz;
   const m = Core.migrate(old);
-  if (m.v !== 13 || m.up.club !== 0 || m.up.ref !== 0 || JSON.stringify(Object.assign({}, s, m)) !== JSON.stringify(s)) note('миграция v10 → v11', JSON.stringify(m.up));
+  if (m.v !== 14 || m.up.club !== 0 || m.up.ref !== 0 || JSON.stringify(Object.assign({}, s, m)) !== JSON.stringify(s)) note('миграция v10 → v11', JSON.stringify(m.up));
   const f = Core.newState(); f.money = 1e6;
   for (let i = 0; i < 4; i++) if (!Core.act(f, 'up:club')) note('Клуб не покупается', String(i));
   if (Core.act(f, 'up:club') || f.network !== Core.CLUB_NET * 4) note('Клуб: уровней или связей не столько', `${f.up.club}/${f.network}`);
@@ -97,7 +97,7 @@ function autoCheck(s, rules, where) {
   const s = Core.newState(), old = JSON.parse(JSON.stringify(s));
   old.v = 11; delete old.biz;
   const m = Core.migrate(old);
-  if (m.v !== 13 || m.biz !== 0 || JSON.stringify(Object.assign({}, s, m)) !== JSON.stringify(s) || Object.keys(m).length !== Object.keys(s).length) note('миграция v11 → v12', JSON.stringify({ v: m.v, biz: m.biz }));
+  if (m.v !== 14 || m.biz !== 0 || JSON.stringify(Object.assign({}, s, m)) !== JSON.stringify(s) || Object.keys(m).length !== Object.keys(s).length) note('миграция v11 → v12', JSON.stringify({ v: m.v, biz: m.biz }));
   const f = Core.newState(); f.money = 1e6;
   for (let i = 0; i < Core.BIZ.length; i++) if (!Core.act(f, 'biz')) note('дело не покупается', String(i));
   if (Core.act(f, 'biz') || f.biz !== Core.BIZ.length || Core.costOf(f, 'biz') !== null) note('дело: ступеней не столько', String(f.biz));
@@ -109,7 +109,33 @@ function autoCheck(s, rules, where) {
   old.v = 12; delete old.kept;
   old.story = [{ m: 90, k: 'fork', t: 'Свадьба', pick: 'yes', d: -500 }];
   const m = Core.migrate(old);
-  if (m.v !== 13 || !Array.isArray(m.kept) || m.kept.length || JSON.stringify(m.lap) !== JSON.stringify(s.lap) || Object.keys(m).length !== Object.keys(s).length) note('миграция v12 → v13', JSON.stringify({ v: m.v, kept: m.kept, lap: m.lap }));
+  if (m.v !== 14 || !Array.isArray(m.kept) || m.kept.length || JSON.stringify(m.lap) !== JSON.stringify(s.lap) || Object.keys(m).length !== Object.keys(s).length) note('миграция v12 → v13', JSON.stringify({ v: m.v, kept: m.kept, lap: m.lap }));
+}
+/* миграция v13 → v14: тишина для тихих лет отсчитывается с момента загрузки, остальное не меняется */
+{
+  const s = Core.newState(); s.month = 130; s.forkM = 130;
+  const old = JSON.parse(JSON.stringify(s)); old.v = 13; delete old.forkM;
+  const m = Core.migrate(old);
+  if (m.v !== 14 || m.forkM !== 130 || JSON.stringify(Object.assign({}, s, m)) !== JSON.stringify(s) || Object.keys(m).length !== Object.keys(s).length) note('миграция v13 → v14', JSON.stringify({ v: m.v, forkM: m.forkM }));
+}
+/* тихие годы: в 28–42 после QUIET.wait месяцев без развилки следующий месяц её приносит, вне окна и в отсутствие игрока — нет */
+{
+  const W = Core.QUIET.wait, at = (a) => (a - Core.START_AGE) * Core.YEAR;
+  const bills = ['bill', 'work', 'study'];
+  const t = Core.newState(); t.money = 1e6; t.month = at(30); t.forkM = t.month - W;
+  if (Core.quietLeft(t) !== 1) note('тихие годы: счётчик', String(Core.quietLeft(t)));
+  const r = Core.resolve(t, bills, Math.random);
+  if (!t.fork || t.forkM !== at(30) || r.tone !== 'fork') note('тихие годы: развилка не пришла', JSON.stringify({ fork: t.fork, tone: r.tone }));
+  Core.choose(t, 1, Math.random);
+  if (Core.quietLeft(t) !== W) note('тихие годы: после развилки счётчик не сброшен', String(Core.quietLeft(t)));
+  const u = Core.newState(); u.money = 1e6; u.month = at(30); u.forkM = u.month - W + 1;
+  Core.resolve(u, bills, Math.random);
+  if (u.fork) note('тихие годы: развилка раньше срока', u.fork);
+  for (const [age, opts] of [[27, null], [43, null], [30, { auto: true }]]) {
+    const v = Core.newState(); v.money = 1e6; v.month = at(age); v.forkM = 0;
+    Core.resolve(v, bills, Math.random, opts);
+    if (v.fork) note('тихие годы: развилка не там', String(age) + JSON.stringify(opts));
+  }
 }
 let traced = 0;
 /* итог пятилетки: сводка ровно на 25, 30 … 65 лет, каждая с прошлого рубежа; заработок и следы по сводкам сходятся с итогом жизни */

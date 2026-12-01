@@ -125,7 +125,7 @@ const ok = (name, cond, extra) => { if (cond) passed++; else { failed++; console
     await p.click('#menuPlay'); await p.waitForTimeout(500);
     const s = await st(p);
     const pts = await p.textContent('#ptsLine');
-    ok(`сохранение ${name}: перенесено без потерь`, errors.length === before && s.v === 13 && Array.isArray(s.kept) && s.kept.length === 0 && s.biz === 0 && s.up.club === 0 && s.up.ref === 0 && s.up.mint === 0 && s.up.sick === 0 && s.up.mult === ((S.up && S.up.mult) || 0) && s.sc === 'base' && s.scOptions === null && s.ads === Math.min(8, (S.flags && S.flags.gold) || 0) && s.sale === false && s.trait4 === false && s.money === S.money && s.life === S.life && s.job === S.job && s.deck.wild === 0 && s.perks.genes === 0 && new RegExp('Жизнь ' + S.life).test(menu) && !(await junk(p)), JSON.stringify({ v: s.v, money: s.money, pts, err: errors.slice(before) }));
+    ok(`сохранение ${name}: перенесено без потерь`, errors.length === before && s.v === 14 && Array.isArray(s.kept) && s.kept.length === 0 && s.biz === 0 && s.up.club === 0 && s.up.ref === 0 && s.up.mint === 0 && s.up.sick === 0 && s.up.mult === ((S.up && S.up.mult) || 0) && s.sc === 'base' && s.scOptions === null && s.ads === Math.min(8, (S.flags && S.flags.gold) || 0) && s.sale === false && s.trait4 === false && s.money === S.money && s.life === S.life && s.job === S.job && s.deck.wild === 0 && s.perks.genes === 0 && new RegExp('Жизнь ' + S.life).test(menu) && !(await junk(p)), JSON.stringify({ v: s.v, money: s.money, pts, err: errors.slice(before) }));
     if (name === 'v8') ok('сохранение v9 со старым лимитом: счётчик рекламы 12 приводится к новому лимиту 8', await p.evaluate(() => Core.migrate({ v: 9, ads: 12 }).ads) === 8);
     if (name === 'v6' || name === 'v7' || name === 'v8' || name === 'v9') {
       const head = await p.textContent('#adsHead');
@@ -166,7 +166,7 @@ const ok = (name, cond, extra) => { if (cond) passed++; else { failed++; console
     await p.reload(); await p.click('#menuPlay'); await p.waitForTimeout(500);
     s = await st(p);
     const drawn = await p.evaluate(() => ({ back: document.querySelector('#kin').children.length, front: document.querySelector('#kinFront').children.length }));
-    ok('следы: пережили сохранение и загрузку, партнёр и малыш на сцене', s.v === 13 && s.kept.length === 2 && s.kept[1].f === 'child' && drawn.back === 1 && drawn.front === 1 && errors.length === before, JSON.stringify({ kept: s.kept, drawn, err: errors.slice(before) }));
+    ok('следы: пережили сохранение и загрузку, партнёр и малыш на сцене', s.v === 14 && s.kept.length === 2 && s.kept[1].f === 'child' && drawn.back === 1 && drawn.front === 1 && errors.length === before, JSON.stringify({ kept: s.kept, drawn, err: errors.slice(before) }));
     const grown = await p.evaluate(() => { const s = window.z2m.state(); const out = []; for (const m of [130, 200, 290, 400]) { s.month = m; out.push(Core.traces(s).child); } return out.join(); });
     ok('следы: ребёнок растёт вместе с героем', grown === 'baby,kid,teen,adult', grown);
     await p.close();
@@ -178,7 +178,7 @@ const ok = (name, cond, extra) => { if (cond) passed++; else { failed++; console
     const p = await open();
     await p.click('#menuPlay'); await p.waitForTimeout(500); await p.click('#modalBtn'); await p.click('#autoBtn');
     const lane = () => p.evaluate(() => { const r = document.getElementById('recap'); return { on: !r.hidden, t: r.textContent }; });
-    const toBirthday = (age) => p.evaluate((a) => { const s = window.z2m.state(); s.fork = null; s.month = (a - 18) * 12 - 1; s.deck = { work: 6, study: 4, health: 3, network: 2, chance: 3, coin: 0, bill: 4, wild: 0 }; s.focus = 'work'; s.lastForks = []; window.z2m.refresh(); }, age);
+    const toBirthday = (age) => p.evaluate((a) => { const s = window.z2m.state(); s.fork = null; s.month = (a - 18) * 12 - 1; s.forkM = s.month; s.deck = { work: 6, study: 4, health: 3, network: 2, chance: 3, coin: 0, bill: 4, wild: 0 }; s.focus = 'work'; s.lastForks = []; window.z2m.refresh(); }, age);
     await toBirthday(25);
     await force(p, [0.1, 0.1, 0.1]);
     await p.click('#spinBtn'); await p.waitForTimeout(1300);
