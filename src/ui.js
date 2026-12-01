@@ -85,6 +85,7 @@
   const boostK = () => String(C.BOOST_K).replace('.', ',');
   const short = (n) => {
     const a = Math.abs(n), sg = n < 0 ? '−' : '';
+    if (a >= 1e9) return sg + '$' + pf.format(a / 1e9).replace(',0', '') + ' млрд';
     if (a >= 1e6) return sg + '$' + pf.format(a / 1e6).replace(',0', '') + ' млн';
     if (a >= 1e4) return sg + '$' + Math.round(a / 1e3) + ' тыс';
     return sg + '$' + nf.format(Math.round(a));
@@ -343,11 +344,13 @@
     return true;
   }
   let shownMoney = 0, moneyRaf = 0;
+  /* сумма в шапке; --len (число знаков) уменьшает шрифт длинной суммы в CSS, высота строки при этом та же */
+  function setMoney(v) { const m = $('money'), t = money(v); m.textContent = t; m.style.setProperty('--len', t.length); }
   function tweenMoney(to) {
     const m = $('money');
     cancelAnimationFrame(moneyRaf);
     const from = shownMoney, t0 = performance.now(), dur = reduceMotion || document.hidden ? 0 : Math.min(500, 420 / Math.sqrt(M.speed));
-    const paint = (v) => { shownMoney = v; m.textContent = money(v); m.classList.toggle('debt', v < 0); };
+    const paint = (v) => { shownMoney = v; setMoney(v); m.classList.toggle('debt', v < 0); };
     if (!dur || from === to) { paint(to); return; }
     const step = (now) => {
       const k = Math.min(1, (now - t0) / dur), e = 1 - Math.pow(1 - k, 3);
@@ -2107,7 +2110,7 @@
   showTab(M.tab);
   setMsg(returning ? `С возвращением. Тебе ${years(C.age(S))}.` : 'Слот крутит месяцы твоей жизни.', null, 'plain');
   render('first');
-  $('money').textContent = money(S.money);
+  setMoney(S.money);
   hasSave = returning;
   boot();
 

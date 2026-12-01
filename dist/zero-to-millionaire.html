@@ -87,10 +87,20 @@
   --line: 2.5px solid var(--navy);
   --display: 'Unbounded', 'Nunito', system-ui, sans-serif;
   --body: 'Nunito', 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  /* безопасные зоны телефона (вырез, строка состояния, панель жестов). Обёртка, чей WebView не отдаёт env(),
+     может задать --safe-area-inset-* сама (так делает Capacitor на старых WebView) */
+  --sa-t: var(--safe-area-inset-top, env(safe-area-inset-top, 0px));
+  --sa-r: var(--safe-area-inset-right, env(safe-area-inset-right, 0px));
+  --sa-b: var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px));
+  --sa-l: var(--safe-area-inset-left, env(safe-area-inset-left, 0px));
 }
 
 * { box-sizing: border-box; }
-html { -webkit-text-size-adjust: 100%; height: 100%; background: var(--blue); }
+/* телефон: без системной подсветки тапа (у кнопок своё нажатие), без «потяни, чтобы обновить» и без меню долгого нажатия на картинках */
+html { -webkit-text-size-adjust: 100%; height: 100%; background: var(--blue); -webkit-tap-highlight-color: transparent; overscroll-behavior: none; }
+body { overscroll-behavior: none; }
+img { -webkit-touch-callout: none; }
+button, summary, [role="tab"] { -webkit-user-select: none; user-select: none; touch-action: manipulation; }
 body {
   margin: 0;
   height: 100%;
@@ -122,7 +132,7 @@ img, svg { display: block; }
   display: flex;
   flex-direction: column;
   gap: 8px;
-  padding: 8px 8px 0;
+  padding: calc(8px + var(--sa-t)) calc(8px + var(--sa-r)) 0 calc(8px + var(--sa-l));
   max-width: 560px;
   margin: 0 auto;
 }
@@ -157,7 +167,7 @@ img, svg { display: block; }
 }
 .scene-top > * { pointer-events: auto; }
 .tags { display: flex; align-items: center; justify-content: flex-end; gap: 7px; min-width: 0; flex: 1; }
-.top-btns { display: flex; align-items: center; gap: 6px; flex: none; margin-left: auto; }
+.top-btns { display: flex; align-items: center; gap: 8px; flex: none; margin-left: auto; }
 .icon-btn {
   width: 32px;
   height: 32px;
@@ -173,9 +183,11 @@ img, svg { display: block; }
   box-shadow: 0 2px 0 var(--navy);
 }
 .icon-btn:active { transform: translateY(2px); box-shadow: none; }
-/* круг остаётся 32px, а зона нажатия — 44px по высоте: рисунок и вёрстка те же */
+/* круг остаётся 32px, а зона нажатия — 48px по высоте (Android: 48dp) и до соседа по ширине: рисунок и вёрстка те же */
 .icon-btn { position: relative; }
-.icon-btn::before { content: ''; position: absolute; inset: -7px -3px; }
+/* отступы считаются от внутренней стороны рамки (2px), поэтому на 2px больше */
+.icon-btn::before { content: ''; position: absolute; inset: -10px -6px; }
+#menuBtn::before { inset: -10px; }
 .icon-btn svg { width: 20px; height: 20px; }
 .icon-btn[aria-pressed="true"] .mute, .icon-btn[aria-pressed="false"] .wave { display: none; }
 .icon-btn[aria-pressed="true"] { background: var(--yellow); }
@@ -294,14 +306,20 @@ img, svg { display: block; }
 #ground, #hillNear, #hillFar, #scene .foliage { transition: fill 0.9s; }
 
 /* ---------- Деньги и показатели ---------- */
-.hud { padding: 9px 12px 10px; display: grid; gap: 5px; }
-.money-line { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+/* шапка не раздвигается содержимым: её ширину задаёт экран (container), а длинная сумма уменьшает шрифт сама */
+.hud { padding: 9px 12px 10px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 5px; container-type: inline-size; }
+/* высота строки денег постоянная при любом размере суммы: вёрстка под ней не прыгает */
+.money-line { --money-max: 27px; display: flex; align-items: flex-end; justify-content: space-between; gap: 10px; height: 29px; }
 .money {
   font-family: var(--display);
   font-weight: 700;
-  font-size: 27px;
+  font-size: var(--money-max);
+  /* --len — число знаков суммы (ставит ui.js); 110px оставлены подписи справа, 0.68em — ширина цифры Unbounded (замер) */
+  font-size: min(var(--money-max), calc((100cqi - 110px) / var(--len, 10) / 0.68));
   line-height: 1.05;
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  flex: none;
   transform-origin: left center;
 }
 .money.debt { color: var(--red-d); }
@@ -309,9 +327,11 @@ img, svg { display: block; }
 @keyframes bump { 40% { transform: scale(1.09); } }
 .money.hurt { animation: hurt 0.4s ease-out; }
 @keyframes hurt { 25% { transform: translateX(-4px); color: var(--red); } 55% { transform: translateX(4px); } 80% { transform: translateX(-2px); } }
-.goal { font-size: 12.5px; color: var(--muted); white-space: nowrap; }
+/* подпись справа от денег: в одну строку, а длинная («миллион есть, играешь до 65») — в две, в той же высоте */
+.goal { font-size: 12.5px; line-height: 1.15; color: var(--muted); min-width: 0; text-align: right; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
 .lane-val { display: none; }
-.lane { display: grid; grid-template-columns: 52px 1fr; align-items: center; gap: 8px; }
+/* колонка подписей в em: при крупном системном шрифте «Деньги» не налезают на полосу */
+.lane { display: grid; grid-template-columns: 4.2em 1fr; align-items: center; gap: 8px; font-size: 12.5px; }
 .lane-name { font-size: 12.5px; font-weight: 700; }
 .lane-val { font-weight: 800; font-size: 12.5px; text-align: right; font-variant-numeric: tabular-nums; }
 .bar { position: relative; height: 11px; border-radius: 999px; background: var(--paper-2); box-shadow: inset 0 0 0 2px var(--navy); overflow: hidden; }
@@ -337,7 +357,7 @@ img, svg { display: block; }
 /* ---------- Слот ---------- */
 .slot {
   margin: 0 -8px;
-  padding: 9px 12px calc(10px + env(safe-area-inset-bottom));
+  padding: 9px 12px calc(10px + var(--sa-b));
   background: var(--yellow);
   border-top: var(--line);
   border-radius: 20px 20px 0 0;
@@ -368,7 +388,10 @@ img, svg { display: block; }
 }
 .focus button img { width: 16px; height: 16px; flex: none; }
 .focus button { position: relative; }
-.focus button::before { content: ''; position: absolute; inset: -7px -2px; }
+/* зона нажатия 48px по высоте: заходит в поля слота сверху и на строку сообщения снизу (она не нажимается) */
+/* вбок зоны не выступают: выступ справа считался бы переполнением строки */
+.focus button::before { content: ''; position: absolute; inset: -11px 0; }
+.focus .charge::before { inset: -11px 0 -11px -4px; }
 .focus button span { overflow: hidden; text-overflow: ellipsis; }
 .focus button[aria-checked="true"] { background: var(--navy); color: #fff; }
 /* Звезда «Своего месяца»: заполняется пустыми месяцами */
@@ -407,7 +430,7 @@ img, svg { display: block; }
 .msg .delta.neg { color: var(--red-d); }
 .msg.bad > span:first-child { color: var(--red-d); }
 
-.reels { grid-area: reels; display: flex; gap: 6px; padding: 6px; background: var(--navy); border-radius: 16px; }
+.reels { grid-area: reels; align-self: center; display: flex; gap: 6px; padding: 6px; background: var(--navy); border-radius: 16px; }
 .reel {
   width: 58px;
   height: 58px;
@@ -454,7 +477,6 @@ img, svg { display: block; }
   font-weight: 900;
   line-height: 1.1;
   touch-action: manipulation;
-  -webkit-tap-highlight-color: transparent;
   transition: transform 0.06s, box-shadow 0.06s;
 }
 .btn:active:not(:disabled) { transform: translateY(4px); box-shadow: 0 0 0 var(--navy); }
@@ -463,6 +485,13 @@ img, svg { display: block; }
 .btn-spin:disabled { background: #C9C6BA; color: #7C7F9C; box-shadow: 0 4px 0 #7C7F9C; border-color: #7C7F9C; }
 .btn-small { background: var(--paper); font-size: 13px; padding: 5px 6px; box-shadow: 0 3px 0 var(--navy); white-space: nowrap; min-height: 28px; }
 .btn-small:active:not(:disabled) { transform: translateY(3px); }
+/* управление слотом на телефоне: «Крутить» 44px и крупный текст (белый на красном читается только от 19px жирного),
+   «Авто» и «×1» 34px, их зона нажатия 48px за счёт промежутка и нижнего поля слота */
+.ctrl .btn-spin { min-height: 44px; font-size: 19px; }
+.ctrl .btn-small { min-height: 34px; position: relative; }
+.ctrl .btn-small::before { content: ''; position: absolute; inset: -7px 0 -12px; }
+.ctrl .btn-spin { position: relative; }
+.ctrl .btn-spin::before { content: ''; position: absolute; inset: -6px 0 -5px; }
 #autoBtn[aria-pressed="true"] { background: var(--navy); color: #fff; }
 
 /* ---------- Вкладки и покупки ---------- */
@@ -484,6 +513,9 @@ img, svg { display: block; }
   gap: 6px;
   color: color-mix(in srgb, var(--navy) 78%, var(--paper-2));
 }
+.tabs button { position: relative; }
+/* зона нажатия вкладки 48px: заходит в поля полосы вкладок */
+.tabs button::before { content: ''; position: absolute; inset: -6px 0; }
 .tabs button[aria-selected="true"] { background: var(--paper); color: var(--navy); box-shadow: inset 0 0 0 2px var(--navy); }
 .badge[data-empty="1"] { visibility: hidden; }
 .badge { min-width: 19px; height: 19px; padding: 0 5px; border-radius: 999px; background: var(--green); color: #fff; font-size: 12px; font-weight: 900; line-height: 19px; }
@@ -492,7 +524,7 @@ img, svg { display: block; }
 .tab-body { animation: tabin 0.18s ease-out; }
 @keyframes tabin { from { opacity: 0; transform: translateY(5px); } }
 .more { margin-top: 14px; border-top: 2px solid var(--paper-2); }
-.more summary { font-family: var(--display); font-weight: 700; font-size: 13px; padding: 12px 0 4px; cursor: pointer; }
+.more summary { font-family: var(--display); font-weight: 700; font-size: 13px; padding: 15px 0 15px; cursor: pointer; }
 .trait-line[hidden] { display: none; }
 
 .shop { display: grid; gap: 6px; padding-top: 8px; }
@@ -517,7 +549,10 @@ img, svg { display: block; }
 .under { height: 15px; line-height: 15px; overflow: hidden; white-space: nowrap; }
 .under small { display: block; font-size: 11px; font-weight: 700; color: var(--muted); line-height: 15px; overflow: hidden; text-overflow: ellipsis; }
 .under small:empty { display: none; }
-.under .link-btn { display: block; width: 100%; padding: 0; line-height: 15px; font-size: 12px; }
+.under .link-btn { display: block; width: 100%; padding: 0; line-height: 15px; font-size: 12px; position: static; }
+/* «убрать за $X»: зона нажатия от кнопки карты до низа строки (поле строки 7px), во всю ширину колонки.
+   Зона считается от .shop-act, поэтому не обрезается строкой .under */
+.under .link-btn::before { inset: auto 0 -9px; height: 27px; }
 .under .link-btn[hidden] { display: none; }
 .btn-buy { padding: 6px 6px 7px; display: grid; gap: 1px; font-size: 13.5px; position: relative; overflow: hidden; }
 .btn-buy b { font-weight: 900; position: relative; }
@@ -546,9 +581,9 @@ img, svg { display: block; }
 .life-btns { display: grid; grid-template-columns: 1fr; gap: 8px; margin-top: 10px; }
 .life-btns[hidden] { display: none; }
 .life-btns .btn[hidden] { display: none; }
-.life-btns .btn { min-height: 46px; font-size: 16px; }
+.life-btns .btn { min-height: 48px; font-size: 16px; }
 .life-btns .btn-small:disabled { color: var(--muted); background: var(--paper-2); border-color: #9A9DB8; box-shadow: 0 4px 0 #9A9DB8; cursor: default; }
-.modal .btn-alt { min-height: 40px; font-size: 15px; }
+.modal .btn-alt { min-height: 48px; font-size: 15px; }
 .modal .btn-alt[hidden] { display: none; }
 /* в длинном окне прокручивается только текст: кнопки всегда на виду */
 #modalBox { overflow: hidden; grid-template-rows: auto auto minmax(0, 1fr) auto auto; }
@@ -606,7 +641,9 @@ img, svg { display: block; }
 .goals.in-modal { gap: 2px; }
 .goals.in-modal li { grid-template-columns: 20px 1fr; padding: 3px 0; background: none; font-size: 13.5px; }
 
-.link-btn { background: none; border: 0; padding: 2px 0; color: var(--blue); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; font-weight: 800; font-size: 12.5px; }
+.link-btn { background: none; border: 0; padding: 2px 0; color: var(--blue); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; font-weight: 800; font-size: 12.5px; position: relative; }
+.link-btn::before { content: ''; position: absolute; inset: -8px -6px; }
+.link-btn:active:not(:disabled) { opacity: 0.6; }
 
 .log { display: grid; gap: 6px; padding-top: 8px; }
 .log li { display: grid; grid-template-columns: 52px 1fr auto; gap: 8px; align-items: baseline; font-size: 13.5px; }
@@ -633,6 +670,7 @@ img, svg { display: block; }
 
 /* ---------- Окна ---------- */
 .overlay { position: fixed; inset: 0; z-index: 50; background: rgba(20, 22, 60, 0.72); display: grid; place-items: center; padding: 16px; animation: fade 0.2s; }
+.overlay { padding: max(16px, calc(var(--sa-t) + 8px)) max(16px, calc(var(--sa-r) + 8px)) max(16px, calc(var(--sa-b) + 8px)) max(16px, calc(var(--sa-l) + 8px)); }
 .overlay[hidden] { display: none; }
 @keyframes fade { from { opacity: 0; } }
 .modal {
@@ -667,7 +705,7 @@ img, svg { display: block; }
 .modal .how { display: grid; gap: 8px; }
 .modal .how li { display: grid; grid-template-columns: 30px 1fr; gap: 10px; align-items: center; font-size: 14px; line-height: 1.3; }
 .modal .how img { width: 30px; height: 30px; }
-.modal .btn-spin { min-height: 46px; }
+.modal .btn-spin { min-height: 48px; }
 .fork-head { display: flex; align-items: center; gap: 12px; }
 .fork-head img { width: 50px; height: 50px; flex: none; animation: sympop 0.5s cubic-bezier(0.3, 1.5, 0.5, 1); }
 .fork-kind { font-size: 12.5px; font-weight: 800; color: var(--muted); }
@@ -706,6 +744,7 @@ img, svg { display: block; }
 
 /* Экран загрузки и главное меню */
 .screen { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; padding: 20px; overflow-y: auto; background: radial-gradient(circle at 50% 18%, #4A66F0, var(--blue) 46%, var(--navy)); }
+.screen { padding: max(20px, calc(var(--sa-t) + 8px)) max(20px, calc(var(--sa-r) + 8px)) max(20px, calc(var(--sa-b) + 8px)) max(20px, calc(var(--sa-l) + 8px)); }
 .screen[hidden] { display: none; }
 .screen { animation: fade 0.25s; }
 .app.enter { animation: tabin 0.3s ease-out; }
@@ -721,10 +760,10 @@ img, svg { display: block; }
 .menu-sub { font-size: 14.5px; opacity: 0.92; }
 .menu-save { background: rgba(27, 31, 75, 0.32); border: 2px solid rgba(255, 255, 255, 0.28); border-radius: 12px; padding: 9px 10px; font-weight: 800; font-size: 14px; min-height: 38px; }
 .menu-box .btn-spin { min-height: 54px; font-size: 20px; }
-.menu-box .btn-small { min-height: 44px; font-size: 16px; color: var(--navy); }
+.menu-box .btn-small { min-height: 48px; font-size: 16px; color: var(--navy); }
 .menu-box .btn[hidden] { display: none; }
 .menu-set { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
-.menu-box .menu-set .btn-small { font-size: 12.5px; min-height: 44px; padding: 4px 2px; white-space: normal; line-height: 1.15; }
+.menu-box .menu-set .btn-small { font-size: 12.5px; min-height: 48px; padding: 4px 2px; white-space: normal; line-height: 1.15; }
 .menu-stats, .menu-foot { font-size: 12.5px; opacity: 0.9; line-height: 1.35; }
 .menu-stats { min-height: 34px; }
 .boot-bar { height: 16px; border: 2px solid var(--navy); border-radius: 999px; background: rgba(255, 255, 255, 0.2); overflow: hidden; }
@@ -772,16 +811,18 @@ img, svg { display: block; }
   .slot.has-mult .strip img { width: 40px; padding: 9px 3px; }
   .slot.has-mult.four .reel { width: 30px; }
   .slot.has-mult.four .strip img { width: 30px; padding: 12px 1px; }
-  .btn-spin { font-size: 15px; padding: 8px 6px; }
+  .btn-spin, .ctrl .btn-spin { font-size: 15px; padding: 8px 6px; }
 }
 @media (max-height: 700px) and (max-width: 919px) {
   .forecast { display: none; }
-  .scene-wrap { height: 100px; }
+  /* сцена на 11px ниже, чтобы выросшие «Крутить», «Авто» и «×1» не отняли место у вкладок */
+  .scene-wrap { height: 89px; }
   .recap { top: 4px; left: 46px; right: 124px; transform: none; width: auto; max-width: none; padding: 3px 8px; font-size: 11px; animation: none; }
   .recap span { -webkit-line-clamp: 2; }
   .titlebar { padding: 4px 12px; }
   .hud { padding: 6px 12px 8px; gap: 4px; }
-  .money { font-size: 23px; }
+  .money-line { --money-max: 23px; height: 25px; }
+  .goal { font-size: 12px; line-height: 1.04; }
   .slot { gap: 5px 10px; padding-top: 7px; }
   .msg { height: 33px; }
   .shop li { padding: 5px 9px; }
@@ -792,6 +833,32 @@ img, svg { display: block; }
   body { overflow: auto; }
   .app { height: auto; }
   .desk { min-height: 300px; }
+}
+/* Телефон боком: два столбца без прокрутки страницы. Слева сцена во всю высоту, справа вкладки и под ними слот,
+   так «Крутить» всегда на экране, а не под всем списком покупок */
+@media (orientation: landscape) and (max-height: 480px) and (min-width: 560px) and (max-width: 919px) {
+  body { overflow: hidden; }
+  .app {
+    height: 100vh;
+    height: 100dvh;
+    max-width: none;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+    grid-template-rows: minmax(0, 1fr) auto;
+    grid-template-areas: "stage desk" "stage slot";
+    gap: 8px;
+  }
+  .stage { grid-area: stage; display: flex; flex-direction: column; min-height: 0; margin-bottom: max(8px, var(--sa-b)); }
+  .scene-wrap { flex: 1 1 auto; height: auto; min-height: 64px; }
+  .titlebar, .hud { flex: none; }
+  .desk { grid-area: desk; min-height: 0; }
+  .slot { grid-area: slot; margin: 0 calc(-8px - var(--sa-r)) 0 0; padding-right: calc(12px + var(--sa-r)); border-left: var(--line); }
+  /* развилка и окна выбора боком: варианты в ряд, так отказ виден сразу, без прокрутки */
+  .modal.fork { width: min(760px, 100%); gap: 9px; padding: 14px 18px; }
+  .fork-opts { grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); }
+  .fork-opts .opt { align-content: start; }
+  .fork-head img { width: 40px; height: 40px; }
+  .modal.fork h2 { font-size: 19px; }
 }
 
 /* ---------- Широкий экран: автомат слева, вкладки справа ---------- */
@@ -815,7 +882,7 @@ img, svg { display: block; }
   .tag { padding: 5px 11px; min-width: 84px; }
   .focus-name { display: block; }
   .hud { padding: 12px 16px 14px; gap: 7px; }
-  .money { font-size: 36px; }
+  .money-line { --money-max: 36px; height: 38px; }
   .forecast { font-size: 14px; }
   .chips dt { font-size: 11.5px; }
   .chips dd { font-size: 16px; }
@@ -853,8 +920,8 @@ img, svg { display: block; }
   .msg .delta { font-size: 22px; }
   .msg .delta small { font-size: 12px; }
   .ctrl { grid-template-columns: 1fr 1fr; }
-  .btn-spin { font-size: 22px; min-height: 54px; border-radius: 16px; }
-  .btn-small { font-size: 15px; min-height: 38px; }
+  .btn-spin, .ctrl .btn-spin { font-size: 22px; min-height: 54px; border-radius: 16px; }
+  .btn-small, .ctrl .btn-small { font-size: 15px; min-height: 38px; }
   .desk { box-shadow: 0 6px 0 var(--navy); border-radius: 24px; }
   .tabs { padding: 8px; }
   .tabs button { font-size: 16px; padding: 10px; }
@@ -868,6 +935,7 @@ img, svg { display: block; }
   .shop p { font-size: 14px; }
   .under { height: 17px; line-height: 17px; }
   .under small, .under .link-btn { font-size: 12.5px; line-height: 17px; }
+  .under .link-btn::before { height: 29px; }
   .shop-act { width: 150px; }
   .btn-buy { font-size: 15px; padding: 8px 8px 9px; }
   .btn-buy span { font-size: 14px; }
@@ -886,7 +954,7 @@ img, svg { display: block; }
 .pay-lay { z-index: 61; }
 .modal.store { width: min(460px, 100%); gap: 10px; }
 .store-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
-.store-head .btn-small { min-height: 40px; padding: 6px 14px; font-size: 15px; flex: none; }
+.store-head .btn-small { min-height: 48px; padding: 6px 14px; font-size: 15px; flex: none; }
 .store-lead { font-size: 13px; color: var(--muted); }
 .store-shelves { display: grid; gap: 18px; }
 /* прокручиваются только полки: «Закрыть» всегда на виду, как в #autoBox */
@@ -897,7 +965,7 @@ img, svg { display: block; }
 .store-shelf li { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 10px; padding: 8px 10px; background: #fff; border: 2px solid var(--paper-2); border-radius: 14px; }
 .store-shelf .st-name { display: block; font-weight: 900; font-size: 14.5px; line-height: 1.2; }
 .store-shelf .st-note { display: block; font-size: 12.5px; line-height: 1.3; color: var(--muted); margin-top: 1px; }
-.store-shelf .btn-buy { width: 112px; min-height: 40px; }
+.store-shelf .btn-buy { width: 112px; min-height: 48px; }
 .store-shelf .btn-buy:disabled { background: var(--paper-2); }
 .store-note { font-size: 13px; min-height: 1.35em; text-align: center; }
 .modal .store-restore { justify-self: center; font-size: 14px; padding: 4px 10px; }
@@ -996,7 +1064,7 @@ html[data-theme="dusk"] .screen { background: radial-gradient(circle at 50% 18%,
 .auto-main { background: var(--paper-2); border-radius: 12px; padding: 6px 10px; }
 .auto-res { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 13px; font-weight: 800; }
 .auto-res span { flex: 1 1 100%; }
-.auto-res button { flex: 1; min-height: 36px; font-size: 14px; }
+.auto-res button { flex: 1; min-height: 44px; font-size: 14px; }
 .auto-res button[aria-checked="true"] { background: var(--yellow); }
 .auto-list { display: grid; grid-template-columns: 1fr 1fr; gap: 2px 8px; }
 .auto-list .auto-sw { width: 100%; }
@@ -4052,6 +4120,7 @@ const Toon = (() => {
   const boostK = () => String(C.BOOST_K).replace('.', ',');
   const short = (n) => {
     const a = Math.abs(n), sg = n < 0 ? '−' : '';
+    if (a >= 1e9) return sg + '$' + pf.format(a / 1e9).replace(',0', '') + ' млрд';
     if (a >= 1e6) return sg + '$' + pf.format(a / 1e6).replace(',0', '') + ' млн';
     if (a >= 1e4) return sg + '$' + Math.round(a / 1e3) + ' тыс';
     return sg + '$' + nf.format(Math.round(a));
@@ -4310,11 +4379,13 @@ const Toon = (() => {
     return true;
   }
   let shownMoney = 0, moneyRaf = 0;
+  /* сумма в шапке; --len (число знаков) уменьшает шрифт длинной суммы в CSS, высота строки при этом та же */
+  function setMoney(v) { const m = $('money'), t = money(v); m.textContent = t; m.style.setProperty('--len', t.length); }
   function tweenMoney(to) {
     const m = $('money');
     cancelAnimationFrame(moneyRaf);
     const from = shownMoney, t0 = performance.now(), dur = reduceMotion || document.hidden ? 0 : Math.min(500, 420 / Math.sqrt(M.speed));
-    const paint = (v) => { shownMoney = v; m.textContent = money(v); m.classList.toggle('debt', v < 0); };
+    const paint = (v) => { shownMoney = v; setMoney(v); m.classList.toggle('debt', v < 0); };
     if (!dur || from === to) { paint(to); return; }
     const step = (now) => {
       const k = Math.min(1, (now - t0) / dur), e = 1 - Math.pow(1 - k, 3);
@@ -6074,7 +6145,7 @@ const Toon = (() => {
   showTab(M.tab);
   setMsg(returning ? `С возвращением. Тебе ${years(C.age(S))}.` : 'Слот крутит месяцы твоей жизни.', null, 'plain');
   render('first');
-  $('money').textContent = money(S.money);
+  setMoney(S.money);
   hasSave = returning;
   boot();
 
