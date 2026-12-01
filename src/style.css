@@ -133,6 +133,10 @@ img, svg { display: block; }
   transform-origin: center;
 }
 .tag-job { font-weight: 800; font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; transform-origin: right center; }
+/* должность не влезла (крупный шрифт, узкий экран): сначала мельче название игры, потом оно остаётся только для чтения с экрана.
+   Ставит fitJob; высоту шапки задают ярлыки, не заголовок */
+.titlebar.tight h1 { font-size: 9px; }
+.titlebar.tighter h1 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .tag-job.pop { animation: tagpop 0.5s cubic-bezier(0.3, 1.5, 0.5, 1); }
 .tag.pop { animation: tagpop 0.5s cubic-bezier(0.3, 1.5, 0.5, 1); }
 @keyframes tagpop { 40% { transform: scale(1.22) rotate(-3deg); } }
@@ -499,6 +503,10 @@ img, svg { display: block; }
 .shop li > img { width: 34px; height: 34px; }
 .shop h3 { font-weight: 900; font-size: 14.5px; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .shop p { font-size: 12.5px; line-height: 1.3; height: 2.6em; color: var(--muted); margin-top: 1px; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+/* название не влезло в строку (ставит fitTitle): две строки названия, у описания одна; высота строки та же —
+   лишняя строка названия (1,2 его шрифта, × --tz при крупном шрифте) вычтена из описания */
+.shop li.two h3 { white-space: normal; hyphens: auto; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.shop li.two p { -webkit-line-clamp: 1; height: calc(2.6em - 17.4px * var(--tz, 1)); }
 .shop p .warn { color: var(--red-d); }
 .shop-act { display: grid; justify-items: stretch; gap: 3px; width: 112px; text-align: center; }
 .under { height: 15px; line-height: 15px; overflow: hidden; white-space: nowrap; }
@@ -537,6 +545,8 @@ img, svg { display: block; }
 .life-btns[hidden] { display: none; }
 .life-btns .btn[hidden] { display: none; }
 .life-btns .btn { min-height: 48px; font-size: 16px; }
+/* 16px белым — мелкий текст: на #F0503C 3,55:1, на #D63B27 4,65:1 (нужно 4,5); темы --red не меняют */
+.life-btns .btn-spin:not(:disabled) { background: #D63B27; }
 .life-btns .btn-small:disabled { color: var(--muted); background: var(--paper-2); border-color: #9A9DB8; box-shadow: 0 4px 0 #9A9DB8; cursor: default; }
 .modal .btn-alt { min-height: 48px; font-size: 15px; }
 .modal .btn-alt[hidden] { display: none; }
@@ -757,6 +767,7 @@ img, svg { display: block; }
   .shop-act { width: 96px; }
   .shop li { gap: 8px; padding: 6px 7px; }
   .shop h3 { font-size: 13.5px; }
+  .shop li.two p { height: calc(2.6em - 16.2px * var(--tz, 1)); }
   .tabs button { font-size: 13px; padding: 8px 4px; gap: 4px; }
 }
 @media (max-width: 345px) {
@@ -892,6 +903,8 @@ img, svg { display: block; }
   .shop li > img { width: 44px; height: 44px; }
   .shop h3 { font-size: 16px; }
   .shop p { font-size: 14px; }
+  .shop li.two p { height: calc(2.6em - 19.2px * var(--tz, 1)); }
+  .titlebar.tight h1 { font-size: 13px; }
   .under { height: 17px; line-height: 17px; }
   .under small, .under .link-btn { font-size: 12.5px; line-height: 17px; }
   .under .link-btn::before { height: 29px; }

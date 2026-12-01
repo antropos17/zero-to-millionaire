@@ -975,7 +975,7 @@
 
   /* o: title, desc, verb, price, enabled, progress 0..1, hint, done, link (текст ссылки под кнопкой), linkOn */
   function setRow(r, o) {
-    if (r.h.textContent !== o.title) r.h.textContent = o.title;
+    if (r.h.textContent !== o.title) { r.h.textContent = o.title; fitTitle(r.h); }
     if (r.p.innerHTML !== o.desc) r.p.innerHTML = o.desc;
     const verb = r.b.firstElementChild, price = r.b.lastElementChild;
     if (verb.textContent !== o.verb) verb.textContent = o.verb || '';
@@ -1307,7 +1307,8 @@
     $('moneyPct').textContent = (mp > 0 && mp < 0.01 ? '<1' : Math.floor(mp * 100)) + '%';
     $('lifePct').textContent = Math.floor(lp * 100) + '%';
     $('ageText').textContent = years(C.age(s));
-    $('jobText').textContent = C.JOBS[s.job].name;
+    const jobName = C.JOBS[s.job].name;
+    if ($('jobText').textContent !== jobName) { $('jobText').textContent = jobName; fitJob(); }
     $('goalText').textContent = s.boost > 0 ? `доходы ×${boostK()}` : s.wonAt != null ? 'миллион есть, играешь до 65' : s.life > 1 ? `жизнь ${s.life}` : 'цель $1 000 000';
     $('goalText').classList.toggle('boost', s.boost > 0);
 
@@ -1373,6 +1374,7 @@
       $('tab-' + t).hidden = t !== name;
       $('tabBtn-' + t).setAttribute('aria-selected', String(t === name));
     });
+    if (name === 'shop') document.querySelectorAll('#shop li h3').forEach(fitTitle);
   }
 
   /* ---------- Окна ---------- */
@@ -2071,6 +2073,28 @@
     const tabs = document.querySelector('.tabs');
     steps(tabs, ['tight'], () => over(tabs));
     fitSkill();
+    fitJob();
+    document.querySelectorAll('#shop li h3').forEach(fitTitle);
+  }
+  /* крупный шрифт, должность не влезла в шапку: мельче название игры, затем оно только для чтения с экрана (CSS: .titlebar.tight/.tighter).
+     Меряем по всем должностям, чтобы шапка не менялась при повышении; при обычном шрифте шапка как была. Не влезла и так — полное имя в подсказке */
+  function fitJob() {
+    const job = $('jobText'), was = job.textContent, tb = document.querySelector('.titlebar');
+    if ((parseFloat(document.documentElement.style.getPropertyValue('--tz')) || 1) > 1) {
+      steps(tb, ['tight', 'tighter'], () => C.JOBS.some((j) => { job.textContent = j.name; return over(job); }));
+      job.textContent = was;
+    } else tb.classList.remove('tight', 'tighter');
+    job.title = over(job) ? was : '';
+  }
+  /* название покупки не влезло: две строки названия и одна описания (CSS: .shop li.two), не влезло и так — полное в подсказке
+     (запас 2px: строка 1,2 шрифта округляется, scrollHeight бывает на пиксель больше).
+     Скрытую вкладку не меряем: её строки подгонит showTab */
+  function fitTitle(h) {
+    if (!h.clientWidth) return;
+    const li = h.closest('li');
+    li.classList.remove('two');
+    if (over(h)) li.classList.add('two');
+    h.title = h.scrollHeight > h.clientHeight + 2 || over(h) ? h.textContent : '';
   }
   /* значение навыка «120/461» не влезло в чип: число и полоска до повышения (CSS: .chips dd.fit) */
   function fitSkill() { const e = $('stSkill'); e.classList.remove('fit'); e.classList.toggle('fit', over(e)); }
