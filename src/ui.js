@@ -2047,6 +2047,25 @@
     setTimeout(finish, 4000);
   }
 
+  /* Крупный системный шрифт (Android: textZoom) не знает ширины экрана: проверяем, влезли ли подписи, и только тогда
+     берём короткие слова в чипах и убираем значки фокуса. Ширина рядов от этого не меняется, высота тоже */
+  function fitLabels() {
+    const over = (e) => e.scrollWidth > e.clientWidth + 0.5;
+    const chips = document.querySelector('.chips'), focus = document.querySelector('.focus');
+    chips.classList.remove('short');
+    chips.classList.toggle('short', Array.from(chips.querySelectorAll('dt')).some(over));
+    const cut = () => Array.from(focus.querySelectorAll('button span')).some(over);
+    focus.classList.remove('tight', 'tighter');
+    if (cut()) focus.classList.add('tight');
+    if (cut()) focus.classList.add('tighter');
+  }
+  if (window.ResizeObserver) {
+    const ro = new ResizeObserver(() => fitLabels());
+    ro.observe(document.querySelector('.chips'));
+    ro.observe(document.querySelector('.focus'));
+  }
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(fitLabels);
+
   document.addEventListener('keydown', (e) => {
     if (e.code !== 'Space' || e.repeat) return;
     const tag = e.target.tagName;
