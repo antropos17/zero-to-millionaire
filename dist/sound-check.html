@@ -290,6 +290,8 @@ const Core = (() => {
   const SICK_CUT = 0.5;
   /* Золотой вариант развилки: на столько процентных пунктов выше шанс удачи */
   const GOLD_LUCK = 20;
+  /* Тихие годы: с 28 до 42 лет, если QUIET_WAIT месяцев не было развилки, следующий месяц приносит развилку. Правило, а не случайность */
+  const QUIET = { from: 28, to: 42, wait: 18 };
 
   /* Черты: одна на жизнь, выбирается из трёх случайных начиная со второй жизни */
   const TRAITS = {
@@ -308,7 +310,7 @@ const Core = (() => {
   function newState(perks, life, rng, scenarios) {
     const P = normPerks(perks), start = PERKS.cash.vals[P.cash];
     const s = {
-      v: 13,
+      v: 14,
       money: start, month: 0, job: 0, skill: 0, health: 100, network: PERKS.ties.vals[P.ties],
       home: 0, assets: 0, biz: 0,
       deck: Object.assign({}, START_DECK, { study: START_DECK.study + P.school, wild: P.joker }),
@@ -316,7 +318,7 @@ const Core = (() => {
       charge: P.star ? CHARGE_NEED[0] : 0, xp: { work: 0, study: 0, health: 0, network: 0 }, reels4: false,
       up: { mult: 0, star: 0, insure: 0, coach: 0, mint: 0, sick: 0, club: 0, ref: 0 }, boost: 0, boostAt: 0,
       ads: 0, starAt: STAR_FIRST, saleAt: 0, sale: false, trait4: false,
-      focus: 'work', fork: null, lastForks: [], ms: 0,
+      focus: 'work', fork: null, lastForks: [], forkM: 0, ms: 0,
       trait: null, traitOptions: null,
       sc: SC_BASE, scOptions: null,
       flags: { debt: false, low: false, yes: 0, gold: 0, sets: [], quad: false },
@@ -423,6 +425,8 @@ const Core = (() => {
     /* до v13 сцена не помнила развилок: старая жизнь следов не получает (по летописи не угадываем);
        итог пятилетки считается с момента загрузки и так и подписан: «с 37 до 40 лет» */
     if (s && s.v === 12) { s.v = 13; s.kept = []; s.lap = s.flags ? lapOf(s) : null; }
+    /* v14: месяц последней развилки для тихих лет; старая жизнь отсчитывает тишину с момента загрузки */
+    if (s && s.v === 13) { s.v = 14; s.forkM = s.month; }
     return s;
   }
 
@@ -1341,6 +1345,12 @@ const Core = (() => {
     if (f.once && s.lastForks.includes('!' + id)) return false;
     return !f.ok || f.ok(s);
   }
+  /* Через сколько спинов тихие годы сами откроют развилку (1 = следующий спин); null вне 28–42 лет */
+  function quietLeft(s) {
+    const a = age(s);
+    if (a < QUIET.from || a > QUIET.to) return null;
+    return Math.max(1, s.forkM + QUIET.wait + 1 - s.month);
+  }
   function pickFork(s, rng) {
     const recent = s.lastForks.filter((x) => x[0] !== '!').slice(-4);
     let pool = FORK_IDS.filter((id) => !recent.includes(id) && forkAllowed(s, id));
@@ -1524,7 +1534,7 @@ const Core = (() => {
         : { sym: 'set', id: set.id, syms: set.syms, count: 3, text: `Сет «${set.name}»`, tone: 'good', money: 0, gain: {} };
       if (fx.fork) {
         if (opts && opts.auto) { part.text = 'Развилка прошла мимо'; part.tone = 'plain'; }
-        else { if (!s.fork) s.fork = pickFork(s, rng); part.tone = 'fork'; }
+        else { if (!s.fork) { s.fork = pickFork(s, rng); s.forkM = s.month; } part.tone = 'fork'; }
       }
       if (fx.salaries) part.money += Math.round(base * fx.salaries * (fx.salaries > 0 ? k : 1));
       if (fx.months) part.money += inc * fx.months;
@@ -1549,9 +1559,15 @@ const Core = (() => {
       parts.push(part);
     }
 
+    /* тихие годы: месяц без развилки после долгой тишины приносит её сам (игрока нет рядом — не приносит) */
+    if (!s.fork && !(opts && opts.auto) && quietLeft(s) === 1) {
+      s.fork = pickFork(s, rng); s.forkM = s.month;
+      parts.push({ sym: 'quiet', count: 0, text: 'Тихие годы: развилка', tone: 'fork', money: 0, gain: {} });
+    }
+
     /* пустой месяц заряжает «Свой месяц»; использованный заряд сгорает */
     if (opts && opts.charged) s.charge = 0;
-    else if (!items.length && s.charge < chargeMax(s)) { s.charge += 1; chargeFull = s.charge === chargeMax(s); }
+    else if (!items.length && !s.fork && s.charge < chargeMax(s)) { s.charge += 1; chargeFull = s.charge === chargeMax(s); }
 
     /* event: сколько денег дали или забрали сами события, без зарплаты и пассива */
     const event = s.money - beforeEvent;
@@ -1801,7 +1817,7 @@ const Core = (() => {
     AD_LIMIT, STAR_REST, STAR_FIRST, SALE_CUT, SALE_REST, adsLeft, starReady, chargeStar, saleReady, startSale, onSale, traitMore, extraTrait,
     MILESTONES, PAY, CARD_BASE, CARD_GROW, BILL_REMOVE, SKILL_PCT, NET_PCT, NET_CAP, LUCK_CAP, FORK_IDS, SETS, WILD_COSTS, PERKS, PERK_IDS, WEALTH, BOOST_LEN, BOOST_REST, BOOST_K,
     evaluate, normPerks, perkCost, lifePoints, retire, boostReady, startBoost, TRAITS, TRAIT_IDS, GOALS, CARD_NAME,
-    CHARGE_MAX, LEVELED, XP_LEVELS, LEVEL_MULT, REEL4_COST, UPGRADES, UP_IDS, MULT_TABLES, CHARGE_NEED, INSURE_CUT, MINT_BONUS, SICK_CUT, GOLD_LUCK,
+    CHARGE_MAX, LEVELED, XP_LEVELS, LEVEL_MULT, REEL4_COST, UPGRADES, UP_IDS, MULT_TABLES, CHARGE_NEED, INSURE_CUT, MINT_BONUS, SICK_CUT, GOLD_LUCK, QUIET, quietLeft,
     chargeMax, multTable, multMean, upCost, NET_UP_IDS, CLUB_NET, REF_PCT, REF_CAP, jobNeed, BIZ, BIZ_JOB_PCT, bizIncome,
     migrate, TRACES, traces, reelCount, level, effect, canCharge, chargedReels, deckSize, addCost, removeCost, pickTrait, forkAllowed,
     newState, age, monthsLeft, weights, odds, healthFactor, incomeMult, baseSalary, salary, luck, passive, assetIncome,
