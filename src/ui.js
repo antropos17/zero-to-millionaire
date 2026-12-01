@@ -2090,6 +2090,23 @@
   });
   window.addEventListener('pagehide', save);
 
+  /* ---------- Системная «Назад» для Android-обёртки ----------
+     Обёртка зовёт window.z2mBack() из OnBackPressedCallback (Capacitor: App.addListener('backButton', …)).
+     true — страница обработала нажатие сама: закрыла верхнее окно, открыла меню или окно ждёт выбора;
+     false — открыто меню (или идёт загрузка), обёртке пора свернуть приложение (moveTaskToBack).
+     Закрывает только нажатием той же кнопки, что и игрок; в вебе «Назад» не перехватывается.
+     Порядок — сверху вниз по слоям: оплата над магазином, магазин над рекламой, реклама над окнами.
+     null — выбор обязателен, окно не закрывается. В обычном окне (#overlay) запасная кнопка нигде не
+     означает отмену (пенсия, опыт, удвоение за рекламу), поэтому и оно не закрывается. */
+  const BACK = [['payLay', 'payCancel'], ['storeLay', 'storeClose'], ['adLay', 'adBack'], ['autoLay', 'autoClose'],
+    ['traitLay', null], ['scLay', null], ['chargeLay', 'chargeLater'], ['forkLay', null], ['overlay', null]];
+  window.z2mBack = () => {
+    for (const [lay, btn] of BACK) if (!$(lay).hidden) { if (btn) $(btn).click(); return true; }
+    if (!$('menuLay').hidden || !$('boot').hidden) return false;
+    $('menuBtn').click();
+    return true;
+  };
+
   /* ---------- Запуск ---------- */
   const saved = store.get();
   let returning = false;
