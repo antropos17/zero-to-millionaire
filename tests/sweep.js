@@ -1,10 +1,13 @@
-/* Проходит целую жизнь по кадру на месяц с покупками и ловит любые сдвиги элементов на всём пути. */
+/* Проходит целую жизнь (до 65 лет или конца игры) по кадру на месяц с покупками и ловит любые сдвиги элементов на всём пути.
+   Порог: вертикальных сдвигов 0, иначе код выхода 1. Горизонтальные печатаются по элементам, но порога у них нет:
+   жизнь случайная, и их число зависит от её событий (ширина множителя ×N на поздних улучшениях, «Удачные годы»), а не от вёрстки. */
 const chromium = require('playwright')[process.env.BROWSER || 'chromium']; // BROWSER=webkit|firefox
 const path = require('path');
 const file = 'file://' + path.resolve(process.argv[2]);
 (async () => {
   const browser = await chromium.launch();
-  let grand = 0, vert = 0;
+  let grand = 0, vert = 0, goal = 0, wait = 0;
+  const t0 = Date.now();
   for (const tab of (process.env.TAB ? [process.env.TAB] : ['shop', 'deck', 'goals'])) for (const [name, vp] of [['телефон 412×839', { width: 412, height: 839 }], ['телефон 360×640', { width: 360, height: 640 }], ['десктоп 1280×900', { width: 1280, height: 900 }]].filter((v) => !process.env.VP || v[0].includes(process.env.VP))) {
     const ctx = await browser.newContext({ viewport: vp });
     /* THEME=bill|dusk — купленная тема; LOOK=герой,дом,эпитафия (например street,nord,paper) — купленная косметика */
@@ -23,6 +26,7 @@ const file = 'file://' + path.resolve(process.argv[2]);
       localStorage.setItem('zero-to-millionaire-v2', JSON.stringify({ M }));
     }, [process.env.THEME || '', process.env.LOOK || '', COMFORT, SCN]);
     const p = await ctx.newPage();
+    const tl = Date.now();
     const errors = [];
     p.on('pageerror', (e) => errors.push(e.message));
     await p.goto(file);
@@ -61,8 +65,11 @@ const file = 'file://' + path.resolve(process.argv[2]);
       const q = (k) => document.querySelector(`li[data-kind="${SEL[k] || k}"] .btn-buy`);
       const rows = () => Array.from(document.querySelectorAll(tab === 'deck' ? '#deck li' : '#shop li')).map((li) => Math.round(li.getBoundingClientRect().height));
       const seen = new Set();
-      let frames = 0, modalTries = 0, spinFrom = null;
+      let frames = 0, modalTries = 0, spinFrom = null, wait = 0, waitRun = 0, waitMax = 0;
+      const FRAMES = 4000; /* хватает на всю жизнь до 65 лет; жизнь кончается сама, лимит — только защита от зависания */
       const MODAL_TRIES = 300;
+      /* после настоящего спина окно развилки открывается с паузой (около 28 кадров); дольше FORK_WAIT кадров без окна — тест завис на развилке */
+      const FORK_WAIT = 120;
       const step = () => {
         const S = window.z2m.state();
         seen.add(rows().join(','));
@@ -74,9 +81,14 @@ const file = 'file://' + path.resolve(process.argv[2]);
           document.getElementById('modalBtn').click(); requestAnimationFrame(step); return;
         }
         modalTries = 0;
-        if (S.status !== 'playing' || frames++ > 700) { setTimeout(() => done({ shifts, rowSets: Array.from(seen), months: S.month, status: S.status }), 300); return; }
+        if (S.status !== 'playing' || frames++ > FRAMES) { setTimeout(() => done({ wait, waitMax, frames, shifts, rowSets: Array.from(seen), months: S.month, status: S.status }), 300); return; }
         /* развилку после настоящего спина игрок проходит отказом; окно первые 350 мс нажатий не принимает */
-        if (S.fork) { if (document.getElementById('forkB').offsetParent) document.getElementById('forkB').click(); requestAnimationFrame(step); return; }
+        if (S.fork) {
+          if (document.getElementById('forkB').offsetParent) { waitRun = 0; document.getElementById('forkB').click(); }
+          else { wait++; waitMax = Math.max(waitMax, ++waitRun); if (waitRun > FORK_WAIT) { fail(new Error(`развилка без окна дольше ${FORK_WAIT} кадров (месяц ${S.month}): тест стоит на месте`)); return; } }
+          requestAnimationFrame(step); return;
+        }
+        waitRun = 0;
         /* изредка настоящий спин кнопкой, как у игрока: z2m.skip строку итога #msg не пишет, а спин пишет её с суммой за месяц;
            повторное нажатие сразу останавливает барабаны, ждём, пока месяц сменится */
         if (spinFrom != null || (frames % 45 === 0 && !S.traitOptions)) {
@@ -105,7 +117,9 @@ const file = 'file://' + path.resolve(process.argv[2]);
         if (frames % 37 === 0) Core.startSale(S);
         if (frames % 41 === 0) Core.chargeStar(S);
         /* звезда тратится сразу: так проверяются её состояния и уровни символов */
-        if (Core.canCharge(S)) Core.spin(S, Math.random, { charged: S.focus });
+        /* спин мимо интерфейса может принести развилку (шанс или «тихие годы» с 28 лет), а окно её интерфейс не открывает:
+           игрок такого не видит, поэтому сразу отказ, иначе жизнь стоит на развилке до лимита кадров */
+        if (Core.canCharge(S)) { Core.spin(S, Math.random, { charged: S.focus }); if (S.fork && !Core.choose(S, 1)) Core.choose(S, 0); }
         window.z2m.skip(1);
         requestAnimationFrame(step);
       };
@@ -113,18 +127,25 @@ const file = 'file://' + path.resolve(process.argv[2]);
     }), [tab, COMFORT]).catch(async (e) => { await browser.close(); throw e; });
     const by = {};
     for (const s of out.shifts) { by[s.label] = by[s.label] || { n: 0, dy: 0, dx: 0, dh: 0 }; const b = by[s.label]; b.n++; b.dy = Math.max(b.dy, Math.abs(s.dy)); b.dx = Math.max(b.dx, Math.abs(s.dx)); b.dh = Math.max(b.dh, Math.abs(s.dh)); }
-    const notJob = out.shifts.filter((s) => s.label !== '#jobText').length;
-    grand += notJob;
-    vert += out.shifts.filter((s) => s.label !== '#jobText' && s.dy).length;
-    console.log(`\n== вкладка ${tab}, ${name}: жизнь до ${out.status} (${out.months} мес.), сдвигов всего ${out.shifts.length}, кроме смены названия должности: ${notJob}`);
+    /* ожидаемые сдвиги, в итог не идут: смена названия должности (#jobText) и подписи цели (#goalText) по горизонтали.
+       Подпись прижата к правому краю строки денег; на «Удачном году» её текст «доходы ×1,5» короче «цель $1 000 000»,
+       левый край уезжает на 23–24px и возвращается. Сколько раз — зависит от числа «Удачных лет» в жизни, поэтому отдельно */
+    const expected = (s) => s.label === '#jobText' || (s.label === '#goalText' && !s.dy);
+    const rest = out.shifts.filter((s) => !expected(s));
+    grand += rest.length; vert += rest.filter((s) => s.dy).length; wait += out.wait;
+    goal += out.shifts.filter((s) => s.label === '#goalText' && !s.dy).length;
+    console.log(`\n== вкладка ${tab}, ${name}: жизнь до ${out.status} (${out.months} мес., ${out.frames} кадров, ожидания окна развилки ${out.wait} (дольше всего ${out.waitMax} подряд), ${Math.round((Date.now() - tl) / 1000)} с), сдвигов всего ${out.shifts.length}, кроме смены должности и подписи цели: ${rest.length}`);
     console.log('   высоты строк за всю жизнь:', out.rowSets.length === 1 ? 'одни и те же: ' + out.rowSets[0] : out.rowSets.length + ' вариантов: ' + out.rowSets.slice(0, 4).join(' | '));
     for (const [k, v] of Object.entries(by).sort((a, b) => b[1].n - a[1].n).slice(0, 8)) console.log(`   ${String(v.n).padStart(4)}×  ${k}   до ${v.dy}px по вертикали, ${v.dx}px по горизонтали, высота ±${v.dh}px`);
     /* все вертикальные сдвиги из счётчика вертикальных, даже разовые, которые не попали в 8 самых частых */
-    for (const s of out.shifts.filter((s) => s.label !== '#jobText' && s.dy)) console.log(`   ВЕРТИКАЛЬНО: ${s.label}, вкладка ${tab}, ${name}, ${s.dy}px (месяц ${s.month})`);
+    for (const s of rest.filter((s) => s.dy)) console.log(`   ВЕРТИКАЛЬНО: ${s.label}, вкладка ${tab}, ${name}, ${s.dy}px (месяц ${s.month})`);
+    const hor = {};
+    for (const s of rest.filter((s) => !s.dy)) { const h = hor[s.label] = hor[s.label] || { n: 0, dx: 0, from: s.month, to: s.month }; h.n++; h.dx = Math.max(h.dx, Math.abs(s.dx)); h.to = s.month; }
+    for (const [k, h] of Object.entries(hor)) console.log(`   горизонтально: ${k} ${h.n}×, до ${h.dx}px (месяцы ${h.from}–${h.to})`);
     if (errors.length) console.log('   ошибки:', errors);
     await ctx.close();
   }
   await browser.close();
-  console.log('\nлишних сдвигов:', grand, `(вертикальных ${vert}, горизонтальных ${grand - vert})`);
+  console.log('\nлишних сдвигов:', grand, `(вертикальных ${vert}, горизонтальных ${grand - vert}); подпись цели на «Удачном году» отдельно: ${goal}; ожидания окна развилки: ${wait} кадров; время ${Math.round((Date.now() - t0) / 1000)} с`);
   if (vert) { console.log(`ПРОВАЛ: вертикальных сдвигов ${vert}, код выхода 1`); process.exitCode = 1; }
 })();
