@@ -1164,6 +1164,35 @@ const ok = (name, cond, extra) => { console.log((cond ? 'PASS ' : 'FAIL ') + nam
     await q.close();
   }
 
+  /* Мост системной «Назад» для Android-обёртки: window.z2mBack() → true (обработала страница) или false (свернуть) */
+  {
+    const q = await mk();
+    const back = () => q.evaluate(() => window.z2mBack());
+    const shown = (id) => q.evaluate((x) => !document.getElementById(x).hidden, id);
+    /* «Назад» посреди спина: в той же задаче страницы, что и нажатие «Крутить» */
+    await fix(q);
+    await force(q, [0.1, 0.5, 0.6]);
+    const r1 = await q.evaluate(() => { document.getElementById('spinBtn').click(); const sp = window.z2m.spinning(); return { sp, r: window.z2mBack(), menu: !document.getElementById('menuLay').hidden }; });
+    ok('«Назад» в игре без окон (во время спина) открывает меню и отвечает true', r1.sp && r1.r === true && r1.menu, JSON.stringify(r1));
+    ok('«Назад» в меню отвечает false (свернуть приложение), меню остаётся', (await back()) === false && await shown('menuLay'));
+    await q.click('#menuStore'); await vis(q, '#storeLay');
+    await q.click('[data-buy="noads"]'); await vis(q, '#payLay');
+    ok('«Назад» закрывает окно оплаты раньше магазина под ним, ничего не куплено', (await back()) === true && !(await shown('payLay')) && await shown('storeLay') && !(await meta(q)).owned.includes('noads'));
+    ok('«Назад» закрывает магазин, под ним меню', (await back()) === true && !(await shown('storeLay')) && await shown('menuLay'));
+    await enter(q);
+    await fix(q, { money: 5000, health: 80, lastForks: [], assets: 0 });
+    await force(q, [0.8, 0.8, 0.1]);
+    await q.click('#spinBtn');
+    await until(q, () => !document.getElementById('forkLay').hidden);
+    ok('«Назад» на развилке ничего не закрывает и отвечает true', (await back()) === true && await shown('forkLay') && !(await shown('menuLay')) && !!(await st(q)).fork);
+    await pick(q, '#forkB');
+    await q.evaluate(() => { const t = window.z2m.state(); t.fork = null; t.traitOptions = null; t.money = 1000; t.peak = 1000; t.month = 47 * 12 - 1; window.z2m.skip(1); });
+    await guard(q, '#overlay');
+    const title = await q.textContent('#modalTitle');
+    ok('«Назад» на окне конца жизни ничего не закрывает и отвечает true', (await back()) === true && await shown('overlay') && (await q.textContent('#modalTitle')) === title && (await st(q)).status !== 'playing', title);
+    await q.close();
+  }
+
   ok('в консоли нет ошибок', errors.length === 0, errors.join(' | '));
   await browser.close();
   console.log(failed ? `\n${failed} проверок упало` : '\nвсе проверки прошли');
