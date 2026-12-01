@@ -1,12 +1,16 @@
 /* Проходит целую жизнь (до 65 лет или конца игры) по кадру на месяц с покупками и ловит любые сдвиги элементов на всём пути.
-   Порог: вертикальных сдвигов 0, иначе код выхода 1. Горизонтальные печатаются по элементам, но порога у них нет:
+   Порог: вертикальных сдвигов 0, иначе код выхода 1. Сдвиги в первые 500 мс после покупки 4-го барабана или множителя
+   не считаются (ответ на нажатие игрока), но печатаются отдельно. Горизонтальные печатаются по элементам, но порога у них нет:
    жизнь случайная, и их число зависит от её событий (ширина множителя ×N на поздних улучшениях, «Удачные годы»), а не от вёрстки. */
 const chromium = require('playwright')[process.env.BROWSER || 'chromium']; // BROWSER=webkit|firefox
 const path = require('path');
 const file = 'file://' + path.resolve(process.argv[2]);
+/* сдвиг в первые INPUT_MS после нажатия игрока, которое раскрывает место в слоте, рывком не считается (см. opened ниже) */
+const INPUT_MS = 500;
 (async () => {
   const browser = await chromium.launch();
-  let grand = 0, vert = 0, goal = 0, wait = 0;
+  let grand = 0, vert = 0, goal = 0, wait = 0, skipped = 0;
+  const skippedBy = {};
   const t0 = Date.now();
   for (const tab of (process.env.TAB ? [process.env.TAB] : ['shop', 'deck', 'goals'])) for (const [name, vp] of [['телефон 412×839', { width: 412, height: 839 }], ['телефон 360×640', { width: 360, height: 640 }], ['десктоп 1280×900', { width: 1280, height: 900 }]].filter((v) => !process.env.VP || v[0].includes(process.env.VP))) {
     const ctx = await browser.newContext({ viewport: vp });
@@ -45,8 +49,16 @@ const file = 'file://' + path.resolve(process.argv[2]);
     await p.click('#tabBtn-' + tab);
     await p.waitForTimeout(1500);
     if (COMFORT && ((await p.textContent('#speedBtn')) !== '×8' || !(await p.evaluate(() => window.z2m.meta().autobuy.on)))) console.log('   «УДОБСТВО» НЕ ПРИМЕНИЛОСЬ');
-    const out = await p.evaluate(([tab, comfort]) => new Promise((done, fail) => {
+    const out = await p.evaluate(([tab, comfort, INPUT_MS]) => new Promise((done, fail) => {
       const shifts = [];
+      /* Окно нажатия, как флаг hadRecentInput в Layout Instability API (el.click() из теста его не ставит, время пишем сами).
+         Открывают его только нажатия покупки 4-го барабана и множителя: место под них раскрывается переходом 1,6 с,
+         и в долгом кадре сразу после покупки барабаны съезжают ровно на порог API (3px). Окно от любого нажатия не годится:
+         бот жмёт почти каждый кадр (работа, фокус, «Крутить»), и такое окно накрыло бы 98–100 % жизни — замер ослеп бы.
+         Автопокупки (z2m.autoStep), спин и бонусы мимо интерфейса нажатием не считаются: их сдвиги идут в счёт всегда */
+      const opened = [];
+      const t0 = performance.now();
+      const cover = () => { let c = 0, end = t0; for (const t of opened) { const a = Math.max(t, end), b = t + INPUT_MS; if (b > a) { c += b - a; end = b; } } return Math.round(1000 * c / (performance.now() - t0)) / 10; };
       new PerformanceObserver((l) => {
         for (const e of l.getEntries()) for (const s of e.sources || []) {
           const n = s.node && (s.node.nodeType === 1 ? s.node : s.node.parentElement);
@@ -58,7 +70,8 @@ const file = 'file://' + path.resolve(process.argv[2]);
           /* вертикаль — по центру: тень подсветки барабана входит в рамку API и при включении раздувает её на 24px вверх и вниз, а центр стоит;
              у края окна тень обрезается и центр съезжает, поэтому рамка, раздутая или сжатая в обе стороны сразу, сдвигом не считается */
           const dt = s.currentRect.top - s.previousRect.top, db = s.currentRect.bottom - s.previousRect.bottom;
-          shifts.push({ label, dx: Math.round(s.currentRect.x - s.previousRect.x), dy: dt * db < 0 ? 0 : Math.round((dt + db) / 2), dh: Math.round(s.currentRect.height - s.previousRect.height), month: window.z2m.state().month });
+          const ago = opened.length ? e.startTime - opened.filter((t) => t <= e.startTime).pop() : NaN;
+          shifts.push({ label, dx: Math.round(s.currentRect.x - s.previousRect.x), dy: dt * db < 0 ? 0 : Math.round((dt + db) / 2), dh: Math.round(s.currentRect.height - s.previousRect.height), month: window.z2m.state().month, input: ago <= INPUT_MS, ago: Math.round(ago) });
         }
       }).observe({ type: 'layout-shift' });
       const SEL = { 'cut:bill': 'bill', 'add:study': 'study', 'up:mult': 'up-mult', 'up:star': 'up-star', 'up:insure': 'up-insure', 'up:coach': 'up-coach', 'up:mint': 'up-mint', 'up:sick': 'up-sick', 'add:wild': 'wild' };
@@ -81,7 +94,7 @@ const file = 'file://' + path.resolve(process.argv[2]);
           document.getElementById('modalBtn').click(); requestAnimationFrame(step); return;
         }
         modalTries = 0;
-        if (S.status !== 'playing' || frames++ > FRAMES) { setTimeout(() => done({ wait, waitMax, frames, shifts, rowSets: Array.from(seen), months: S.month, status: S.status }), 300); return; }
+        if (S.status !== 'playing' || frames++ > FRAMES) { setTimeout(() => done({ cover: cover(), wait, waitMax, frames, shifts, rowSets: Array.from(seen), months: S.month, status: S.status }), 300); return; }
         /* развилку после настоящего спина игрок проходит отказом; окно первые 350 мс нажатий не принимает */
         if (S.fork) {
           if (document.getElementById('forkB').offsetParent) { waitRun = 0; document.getElementById('forkB').click(); }
@@ -103,8 +116,8 @@ const file = 'file://' + path.resolve(process.argv[2]);
         }
         if (!comfort && !q('job').disabled) q('job').click();
         if (!comfort && S.health < 45 && !q('gym').disabled) q('gym').click();
-        const opts = ['asset', 'home', 'cut:bill', 'add:study', 'reel', 'up:mult', 'up:star', 'up:insure', 'up:coach', 'up:mint', 'up:sick', 'add:wild'].filter((k) => k !== 'add:study' || S.bought.study < 6).map((k) => ({ b: q(k), cost: Core.costOf(S, k) })).filter((o) => o.cost != null && !o.b.disabled && S.money >= o.cost * 1.5 && S.money < 700000).sort((a, b) => a.cost - b.cost);
-        if (opts.length && !comfort) opts[0].b.click();
+        const opts = ['asset', 'home', 'cut:bill', 'add:study', 'reel', 'up:mult', 'up:star', 'up:insure', 'up:coach', 'up:mint', 'up:sick', 'add:wild'].filter((k) => k !== 'add:study' || S.bought.study < 6).map((k) => ({ k, b: q(k), cost: Core.costOf(S, k) })).filter((o) => o.cost != null && !o.b.disabled && S.money >= o.cost * 1.5 && S.money < 700000).sort((a, b) => a.cost - b.cost);
+        if (opts.length && !comfort) { if (opts[0].k === 'reel' || opts[0].k === 'up:mult') opened.push(performance.now()); opts[0].b.click(); }
         const f = S.health < 35 ? 'health' : (Core.nextJob(S) && Core.age(S) < 40 ? 'study' : 'work');
         if (S.focus !== f) document.querySelector(`.focus button[data-focus="${f}"]`).click();
         /* деньги иногда уходят в минус и возвращаются: так проверяются подписи долга и подсказки */
@@ -124,17 +137,20 @@ const file = 'file://' + path.resolve(process.argv[2]);
         requestAnimationFrame(step);
       };
       requestAnimationFrame(step);
-    }), [tab, COMFORT]).catch(async (e) => { await browser.close(); throw e; });
+    }), [tab, COMFORT, INPUT_MS]).catch(async (e) => { await browser.close(); throw e; });
     const by = {};
     for (const s of out.shifts) { by[s.label] = by[s.label] || { n: 0, dy: 0, dx: 0, dh: 0 }; const b = by[s.label]; b.n++; b.dy = Math.max(b.dy, Math.abs(s.dy)); b.dx = Math.max(b.dx, Math.abs(s.dx)); b.dh = Math.max(b.dh, Math.abs(s.dh)); }
     /* ожидаемые сдвиги, в итог не идут: смена названия должности (#jobText) и подписи цели (#goalText) по горизонтали.
        Подпись прижата к правому краю строки денег; на «Удачном году» её текст «доходы ×1,5» короче «цель $1 000 000»,
        левый край уезжает на 23–24px и возвращается. Сколько раз — зависит от числа «Удачных лет» в жизни, поэтому отдельно */
     const expected = (s) => s.label === '#jobText' || (s.label === '#goalText' && !s.dy);
-    const rest = out.shifts.filter((s) => !expected(s));
+    const other = out.shifts.filter((s) => !expected(s));
+    const rest = other.filter((s) => !s.input), inWin = other.filter((s) => s.input);
+    skipped += inWin.length;
+    for (const s of inWin) skippedBy[s.label] = (skippedBy[s.label] || 0) + 1;
     grand += rest.length; vert += rest.filter((s) => s.dy).length; wait += out.wait;
     goal += out.shifts.filter((s) => s.label === '#goalText' && !s.dy).length;
-    console.log(`\n== вкладка ${tab}, ${name}: жизнь до ${out.status} (${out.months} мес., ${out.frames} кадров, ожидания окна развилки ${out.wait} (дольше всего ${out.waitMax} подряд), ${Math.round((Date.now() - tl) / 1000)} с), сдвигов всего ${out.shifts.length}, кроме смены должности и подписи цели: ${rest.length}`);
+    console.log(`\n== вкладка ${tab}, ${name}: жизнь до ${out.status} (${out.months} мес., ${out.frames} кадров, ожидания окна развилки ${out.wait} (дольше всего ${out.waitMax} подряд), ${Math.round((Date.now() - tl) / 1000)} с), сдвигов всего ${out.shifts.length}, кроме смены должности и подписи цели: ${rest.length}, ещё ${inWin.length} в ${INPUT_MS} мс после покупки барабана или множителя (окно накрывает ${out.cover} % жизни)`);
     console.log('   высоты строк за всю жизнь:', out.rowSets.length === 1 ? 'одни и те же: ' + out.rowSets[0] : out.rowSets.length + ' вариантов: ' + out.rowSets.slice(0, 4).join(' | '));
     for (const [k, v] of Object.entries(by).sort((a, b) => b[1].n - a[1].n).slice(0, 8)) console.log(`   ${String(v.n).padStart(4)}×  ${k}   до ${v.dy}px по вертикали, ${v.dx}px по горизонтали, высота ±${v.dh}px`);
     /* все вертикальные сдвиги из счётчика вертикальных, даже разовые, которые не попали в 8 самых частых */
@@ -142,10 +158,11 @@ const file = 'file://' + path.resolve(process.argv[2]);
     const hor = {};
     for (const s of rest.filter((s) => !s.dy)) { const h = hor[s.label] = hor[s.label] || { n: 0, dx: 0, from: s.month, to: s.month }; h.n++; h.dx = Math.max(h.dx, Math.abs(s.dx)); h.to = s.month; }
     for (const [k, h] of Object.entries(hor)) console.log(`   горизонтально: ${k} ${h.n}×, до ${h.dx}px (месяцы ${h.from}–${h.to})`);
+    for (const s of inWin) console.log(`   после покупки, не считается: ${s.label} ${s.dx}px по горизонтали, ${s.dy}px по вертикали (месяц ${s.month}, через ${s.ago} мс)`);
     if (errors.length) console.log('   ошибки:', errors);
     await ctx.close();
   }
   await browser.close();
-  console.log('\nлишних сдвигов:', grand, `(вертикальных ${vert}, горизонтальных ${grand - vert}); подпись цели на «Удачном году» отдельно: ${goal}; ожидания окна развилки: ${wait} кадров; время ${Math.round((Date.now() - t0) / 1000)} с`);
+  console.log('\nлишних сдвигов:', grand, `(вертикальных ${vert}, горизонтальных ${grand - vert}); подпись цели на «Удачном году» отдельно: ${goal}; после покупки барабана или множителя не считаются: ${skipped}${skipped ? ' (' + Object.entries(skippedBy).map(([k, n]) => k + ' ' + n + '×').join(', ') + ')' : ''}; ожидания окна развилки: ${wait} кадров; время ${Math.round((Date.now() - t0) / 1000)} с`);
   if (vert) { console.log(`ПРОВАЛ: вертикальных сдвигов ${vert}, код выхода 1`); process.exitCode = 1; }
 })();
