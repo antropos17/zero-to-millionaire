@@ -39,6 +39,8 @@ ul, ol { list-style: none; }
 button { font: inherit; color: inherit; }
 img, svg { display: block; }
 :focus-visible { outline: 3px solid #fff; outline-offset: 2px; box-shadow: 0 0 0 6px var(--navy); }
+::selection { background: var(--yellow); color: var(--navy); }
+* { scrollbar-color: var(--muted) transparent; }
 
 /* ---------- Каркас: на телефоне три зоны по высоте экрана ---------- */
 .app {
@@ -98,6 +100,9 @@ img, svg { display: block; }
   box-shadow: 0 2px 0 var(--navy);
 }
 .icon-btn:active { transform: translateY(2px); box-shadow: none; }
+/* круг остаётся 32px, а зона нажатия — 44px по высоте: рисунок и вёрстка те же */
+.icon-btn { position: relative; }
+.icon-btn::before { content: ''; position: absolute; inset: -7px -3px; }
 .icon-btn svg { width: 20px; height: 20px; }
 .icon-btn[aria-pressed="true"] .mute, .icon-btn[aria-pressed="false"] .wave { display: none; }
 .icon-btn[aria-pressed="true"] { background: var(--yellow); }
@@ -289,6 +294,8 @@ img, svg { display: block; }
   touch-action: manipulation;
 }
 .focus button img { width: 16px; height: 16px; flex: none; }
+.focus button { position: relative; }
+.focus button::before { content: ''; position: absolute; inset: -7px -2px; }
 .focus button span { overflow: hidden; text-overflow: ellipsis; }
 .focus button[aria-checked="true"] { background: var(--navy); color: #fff; }
 /* Звезда «Своего месяца»: заполняется пустыми месяцами */
@@ -402,7 +409,7 @@ img, svg { display: block; }
   align-items: center;
   justify-content: center;
   gap: 6px;
-  color: var(--muted);
+  color: color-mix(in srgb, var(--navy) 78%, var(--paper-2));
 }
 .tabs button[aria-selected="true"] { background: var(--paper); color: var(--navy); box-shadow: inset 0 0 0 2px var(--navy); }
 .badge[data-empty="1"] { visibility: hidden; }
@@ -610,7 +617,7 @@ img, svg { display: block; }
 .opt-a { background: var(--paper); }
 .opt-b { background: var(--paper-2); }
 .opt-g { background: linear-gradient(180deg, #FFE27A, var(--yellow)); }
-.opt-g i { font-style: normal; font-size: 11.5px; font-weight: 900; letter-spacing: 0.2px; text-transform: uppercase; color: #7A5200; }
+.opt-g i { font-style: normal; font-size: 12.5px; font-weight: 900; letter-spacing: 0.3px; text-transform: uppercase; color: #5C3D00; }
 .opt-g[hidden] { display: none; }
 /* окно рекламы выше остальных окон: его открывают из развилки, из окна черты и из окна «Пока тебя не было» */
 #adLay { z-index: 55; }
@@ -631,7 +638,7 @@ img, svg { display: block; }
 .app.enter { animation: tabin 0.3s ease-out; }
 #boot { z-index: 70; }
 .menu-box { width: min(380px, 100%); display: grid; gap: 10px; text-align: center; color: #fff; }
-.menu-box:focus { outline: none; }
+.menu-box:focus, .menu-box:focus-visible { outline: none; box-shadow: none; }
 .menu-logo { font-family: var(--display); font-weight: 700; font-size: clamp(30px, 9.5vw, 42px); line-height: 1.02; color: var(--yellow); text-shadow: 0 4px 0 var(--navy); margin-bottom: 4px; }
 .menu-coins { display: flex; justify-content: center; gap: 8px; height: 46px; }
 .menu-coins img { width: 44px; height: 44px; animation: coinbob 1.8s ease-in-out infinite; }
@@ -639,13 +646,13 @@ img, svg { display: block; }
 .menu-coins img:nth-child(3) { animation-delay: 0.4s; }
 @keyframes coinbob { 50% { transform: translateY(-6px); } }
 .menu-sub { font-size: 14.5px; opacity: 0.92; }
-.menu-save { background: rgba(255, 255, 255, 0.13); border-radius: 12px; padding: 9px 10px; font-weight: 800; font-size: 14px; min-height: 38px; }
+.menu-save { background: rgba(27, 31, 75, 0.32); border: 2px solid rgba(255, 255, 255, 0.28); border-radius: 12px; padding: 9px 10px; font-weight: 800; font-size: 14px; min-height: 38px; }
 .menu-box .btn-spin { min-height: 54px; font-size: 20px; }
 .menu-box .btn-small { min-height: 44px; font-size: 16px; color: var(--navy); }
 .menu-box .btn[hidden] { display: none; }
 .menu-set { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
-.menu-box .menu-set .btn-small { font-size: 12.5px; min-height: 40px; padding: 4px 2px; white-space: normal; line-height: 1.15; }
-.menu-stats, .menu-foot { font-size: 12.5px; opacity: 0.82; line-height: 1.35; }
+.menu-box .menu-set .btn-small { font-size: 12.5px; min-height: 44px; padding: 4px 2px; white-space: normal; line-height: 1.15; }
+.menu-stats, .menu-foot { font-size: 12.5px; opacity: 0.9; line-height: 1.35; }
 .menu-stats { min-height: 34px; }
 .boot-bar { height: 16px; border: 2px solid var(--navy); border-radius: 999px; background: rgba(255, 255, 255, 0.2); overflow: hidden; }
 .boot-fill { height: 100%; width: 0; background: var(--yellow); transition: width 0.15s linear; }
@@ -765,7 +772,7 @@ img, svg { display: block; }
   .slot.has-mult.four .strip img { width: 78px; padding: 24px 6px; }
   .focus .charge { padding: 6px 10px; gap: 5px; font-size: 13.5px; min-width: 84px; background: linear-gradient(90deg, #F2C94C var(--c, 0%), var(--paper-2) var(--c, 0%)); }
   .focus .charge { justify-content: flex-start; }
-  .focus .charge span { display: inline-block; min-width: 40px; text-align: right; }
+  .focus .charge span { display: inline-block; min-width: 40px; text-align: right; color: var(--navy); }
   .focus .charge.ready { background: var(--green); }
   .msg { font-size: 16px; height: 40px; }
   .msg .delta { font-size: 22px; }
@@ -806,7 +813,7 @@ img, svg { display: block; }
 .store-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .store-head .btn-small { min-height: 40px; padding: 6px 14px; font-size: 15px; flex: none; }
 .store-lead { font-size: 13px; color: var(--muted); }
-.store-shelves { display: grid; gap: 12px; }
+.store-shelves { display: grid; gap: 18px; }
 /* прокручиваются только полки: «Закрыть» всегда на виду, как в #autoBox */
 #storeBox { overflow: hidden; grid-template-rows: auto auto minmax(0, 1fr) auto auto; }
 #storeBox .store-shelves { overflow-y: auto; min-height: 0; align-content: start; overscroll-behavior: contain; }
