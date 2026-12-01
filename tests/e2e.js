@@ -48,6 +48,18 @@ const ok = (name, cond, extra) => { console.log((cond ? 'PASS ' : 'FAIL ') + nam
   const set = (p, patch) => p.evaluate((x) => { Object.assign(window.z2m.state(), x); window.z2m.refresh(); }, patch);
   /* текущий спин досчитан (месяц уже засчитан, барабаны стоят) */
   const idle = (p) => until(p, () => !window.z2m.spinning());
+  /* Выключить автоспин и дождаться тишины. Спин, шедший в момент выключения, досчитывается и в ~2,5% случаев
+     ставит развилку, а окно её открывается через 450 мс после остановки барабанов (ui.js, finishSpin).
+     Открытое окно блокирует спины (blocked() в ui.js) и перекрывает кнопки, поэтому ждём, пока развилка
+     либо не появится, либо откроется, и отказываемся от неё, как skipForks (первые 350 мс окно нажатий не принимает). */
+  const halt = async (p) => {
+    await p.evaluate(() => { const b = document.getElementById('autoBtn'); if (b.getAttribute('aria-pressed') === 'true') b.click(); });
+    await until(p, () => !window.z2m.spinning() && (!window.z2m.state().fork || !document.getElementById('forkLay').hidden));
+    await until(p, () => {
+      if (!document.getElementById('forkLay').hidden) { const b = document.getElementById('forkB'); (b.disabled ? document.getElementById('forkA') : b).click(); }
+      return document.getElementById('forkLay').hidden && !window.z2m.state().fork;
+    });
+  };
   /* Ручной спин: оба нажатия «Крутить» в одной задаче страницы. Два клика Playwright под нагрузкой расходятся
      дольше, чем идёт спин: второй тогда начинал новый спин и съедал чужие подложенные числа.
      after — очередь Math.random между нажатиями (её берёт множитель после остановки барабанов).
@@ -119,8 +131,7 @@ const ok = (name, cond, extra) => { console.log((cond ? 'PASS ' : 'FAIL ') + nam
   const gMid = gaps.slice().sort((a, b) => a - b)[Math.floor(gaps.length / 2)];
   const per4 = gaps.length >= 5 ? 4000 / gMid : 0;
   ok('на ×4 около 8 спинов за 4 с', per4 >= 6 && per4 <= 10, 'спинов за 4 с по медиане: ' + per4.toFixed(1) + ', промежутки ' + gaps.map(Math.round).join(' '));
-  await p.click('#autoBtn');
-  await idle(p);
+  await halt(p);
   await skipForks(p, false);
   const w2 = (await st(p)).month;
   await p.waitForTimeout(1500);
@@ -321,8 +332,7 @@ const ok = (name, cond, extra) => { console.log((cond ? 'PASS ' : 'FAIL ') + nam
   await p.evaluate(() => { const s = window.z2m.state(); s.fork = null; s.money = 800; s.month = 30; window.z2m.adMs = null; window.z2m.refresh(); });
 
   /* 5б. Звезда «Своего месяца»: копится пустыми месяцами, даёт выбранную тройку */
-  await p.evaluate(() => document.getElementById('autoBtn').click());
-  await idle(p);
+  await halt(p);
   await skipForks(p, false);
   await fix(p, { charge: 8, reels4: false, xp: { work: 0, study: 0, health: 0, network: 0 } });
   ok('неполная звезда выключена и показывает заряд', await p.locator('#chargeBtn').isDisabled() && (await p.textContent('#chargeVal')) === '8/10');
@@ -464,7 +474,7 @@ const ok = (name, cond, extra) => { console.log((cond ? 'PASS ' : 'FAIL ') + nam
   await p.evaluate(() => { const s = window.z2m.state(); s.fork = null; s.charge = 0; s.boost = 0; window.z2m.adMs = null; window.z2m.refresh(); document.getElementById('autoBtn').click(); });
 
   /* 6. Сохранение и офлайн */
-  await p.click('#autoBtn');
+  await halt(p);
   await p.evaluate((k) => { const set = Storage.prototype.setItem; Storage.prototype.setItem = function (key, val) { if (this === localStorage && key === k) { const v = JSON.parse(val); v.t = Date.now() - 30 * 60000; val = JSON.stringify(v); if (v.S) set.call(this, 'e2e-wk', String(v.S.month)); } set.call(this, key, val); }; }, KEY);
   await p.evaluate(() => { const s = window.z2m.state(); if (s.fork) s.fork = null; });
   await p.click('#autoBtn');
@@ -523,7 +533,7 @@ const ok = (name, cond, extra) => { console.log((cond ? 'PASS ' : 'FAIL ') + nam
   ok('миллион жизнь не заканчивает: окно с выбором', (await p.textContent('#modalTitle')) === 'Первый миллион!' && (await st(p)).status === 'playing' && (await st(p)).wonAt === 241 && (await p.locator('#overlay .modal button:visible').count()) === 2);
   await p.reload(); await enter(p);
   ok('после перезагрузки окно миллиона второй раз не всплывает', !(await p.locator('#overlay').isVisible()) && (await st(p)).status === 'playing');
-  await p.evaluate(() => { const b = document.getElementById('autoBtn'); if (b.getAttribute('aria-pressed') === 'true') b.click(); });
+  await halt(p);
   await p.click('#tabBtn-shop');
   const sp0 = await st(p);
   ok('после миллиона траты открылись: стипендия доступна', await p.locator('li[data-kind="spend-fund"] .btn-buy').isEnabled());
@@ -655,7 +665,7 @@ const ok = (name, cond, extra) => { console.log((cond ? 'PASS ' : 'FAIL ') + nam
   /* 13. Полная жизнь через кнопки интерфейса */
   p = await mk();
   await still(p);
-  await p.click('#autoBtn');
+  await halt(p);
   const result = await p.evaluate(() => {
     const S = () => window.z2m.state();
     const SEL = { 'cut:bill': 'bill', 'add:study': 'study', 'up:mult': 'up-mult', 'up:star': 'up-star', 'up:insure': 'up-insure', 'up:coach': 'up-coach', 'add:wild': 'wild' };
@@ -696,7 +706,8 @@ const ok = (name, cond, extra) => { console.log((cond ? 'PASS ' : 'FAIL ') + nam
   await until(p, (m) => window.z2m.state().month > m, mm0);
   ok('«Продолжить» возвращает в игру, слот крутится', !(await p.locator('#menuLay').isVisible()) && (await st(p)).month > mm0);
   await skipForks(p, false);
-  await p.evaluate(() => { const s = window.z2m.state(); s.fork = null; s.money = 4321; window.z2m.refresh(); document.getElementById('autoBtn').click(); });
+  await halt(p);
+  await p.evaluate(() => { const s = window.z2m.state(); s.fork = null; s.money = 4321; window.z2m.refresh(); });
   await p.reload();
   await p.waitForSelector('#menuPlay', { state: 'visible' });
   ok('после перезагрузки меню показывает сохранение', (await p.textContent('#menuPlay')) === 'Продолжить' && /Жизнь 1 · \d+ (год|года|лет) · \$4\s321/.test(await p.textContent('#menuSave')) && /Целей: 0 из 19/.test(await p.textContent('#menuStats')), await p.textContent('#menuSave'));
@@ -750,7 +761,7 @@ const ok = (name, cond, extra) => { console.log((cond ? 'PASS ' : 'FAIL ') + nam
   await vis(p, '#scLay');
   ok('купленные до первого входа сценарии предложены в первой жизни', await p.locator('#scLay').isVisible() && (await p.locator('#scOpts [data-sc]').count()) === 4);
   await pick(p, '#scOpts [data-sc="base"]'); await still(p);
-  await p.evaluate(() => { if (document.getElementById('autoBtn').getAttribute('aria-pressed') === 'true') document.getElementById('autoBtn').click(); });
+  await halt(p);
   const boxes = () => p.evaluate(() => ['.stage', '.scene-wrap', '.hud', '.slot', '.desk', '.tabs', '.ctrl', '#spinBtn', '#money', '.chips', '.focus', '#reels', '#storeBtn']
     .concat(Array.from(document.querySelectorAll('#shop li[data-kind]')).map((li) => `#shop li[data-kind="${li.dataset.kind}"]`))
     .map((q) => { const r = document.querySelector(q).getBoundingClientRect(); return [q, Math.round(r.x), Math.round(r.y), Math.round(r.width), Math.round(r.height)].join(':'); }).join('|'));
@@ -809,7 +820,7 @@ const ok = (name, cond, extra) => { console.log((cond ? 'PASS ' : 'FAIL ') + nam
 
   /* 16. Удобство: скорость ×8 и автопокупки есть только у владельца и считают ту же жизнь */
   p = await mk();
-  await p.evaluate(() => { if (document.getElementById('autoBtn').getAttribute('aria-pressed') === 'true') document.getElementById('autoBtn').click(); });
+  await halt(p);
   const speedRound = async (q) => { const out = []; for (let i = 0; i < 4; i++) { await q.click('#speedBtn'); out.push(await q.textContent('#speedBtn')); } return out; };
   const HINT = /×\s?8|автопокуп/i;
   const bodyText = (q) => q.evaluate(() => document.body.innerText);
@@ -839,7 +850,7 @@ const ok = (name, cond, extra) => { console.log((cond ? 'PASS ' : 'FAIL ') + nam
   ok('пока окно открыто, месяц стоит', (await st(p)).month === mOpen);
   await p.click('#autoMain'); await p.click('[data-rule="gym"]'); await p.click('[data-rule="job"]'); await p.click('[data-res="4"]');
   await p.click('#autoClose');
-  await p.evaluate(() => { if (document.getElementById('autoBtn').getAttribute('aria-pressed') === 'true') document.getElementById('autoBtn').click(); });
+  await halt(p);
   const rules = (m) => JSON.stringify([m.autobuy.on, m.autobuy.job, m.autobuy.kinds.gym, m.autobuy.kinds.home, m.autobuy.reserve]);
   ok('правила сохраняются: включено, спортзал и повышение, запас ×4', /2 правила · запас ×4/.test(await p.textContent('#autoBar')) && rules(await meta(p)) === '[true,true,true,false,4]', await p.textContent('#autoBar'));
   await p.click('#autoToggle');
@@ -1008,7 +1019,8 @@ const ok = (name, cond, extra) => { console.log((cond ? 'PASS ' : 'FAIL ') + nam
 
   /* 11. Бонусы за рекламу: звезда, скидка, лимит на жизнь, четвёртая черта, честные подписи */
   p = await mk();
-  await p.evaluate(() => { if (document.getElementById('autoBtn').getAttribute('aria-pressed') === 'true') document.getElementById('autoBtn').click(); window.z2m.adMs = 250; });
+  await halt(p);
+  await p.evaluate(() => { window.z2m.adMs = 250; });
   await p.click('#tabBtn-shop');
   const adRow = (k) => p.locator(`li[data-kind="${k}"]`);
   const rowsText = () => p.evaluate(() => ['boost', 'ad-star', 'ad-sale'].map((k) => { const li = document.querySelector(`li[data-kind="${k}"]`); return { k, title: li.querySelector('h3').textContent, desc: li.querySelector('p').textContent, btn: li.querySelector('.btn-buy').textContent, off: li.querySelector('.btn-buy').disabled, shown: li.offsetHeight > 0 }; }));
@@ -1088,7 +1100,7 @@ const ok = (name, cond, extra) => { console.log((cond ? 'PASS ' : 'FAIL ') + nam
   const bonusRun = async (noads) => {
     const q = await mk();
     if (noads) { await q.evaluate(() => { window.z2m.pay = 'bought'; }); await q.click('#storeBtn'); await q.click('[data-buy="noads"]'); await q.click('#storeClose'); }
-    await q.evaluate(() => { if (document.getElementById('autoBtn').getAttribute('aria-pressed') === 'true') document.getElementById('autoBtn').click(); });
+    await halt(q);
     await q.evaluate(() => { const s = window.z2m.state(); Object.assign(s, { fork: 'startup', money: 10000, health: 70, month: 60, boost: 0, boostAt: 0 }); window.z2m.refresh(); });
     await q.reload(); await enter(q);
     /* заглушка рекламы идёт 600 мс: открыта ли она, смотрим в той же задаче, что и нажатие; потом ждём её конца */
@@ -1116,7 +1128,7 @@ const ok = (name, cond, extra) => { console.log((cond ? 'PASS ' : 'FAIL ') + nam
   /* 18. Разделы «Покупок» по сферам жизни: всегда открыты, у заголовка иконка и счётчик того, что можно купить сейчас */
   {
     p = await mk();
-    await p.evaluate(() => { if (document.getElementById('autoBtn').getAttribute('aria-pressed') === 'true') document.getElementById('autoBtn').click(); });
+    await halt(p);
     await p.click('#tabBtn-shop');
     const head = (g) => `#shop > h3.sub[data-grp="${g}"]`;
     /* показанное число против строк с подсветкой «можно купить» (бонусы за рекламу на значке не считаются) */
