@@ -315,6 +315,18 @@
       an.onfinish = () => p.remove();
     }
   }
+  /* Рисованные эффекты (toon.js): 2 — целиком на ×1 и ×2, 1 — только суть на ×4, 0 — нет (×8, без анимаций, вкладка скрыта).
+     Месяц, которым жизнь кончилась без миллиона, ничего не рисует: на проигрыше праздновать нечего */
+  const toonLevel = () => (Toon.off || document.hidden || lostLife() ? 0 : M.speed >= 8 ? 0 : M.speed >= 4 ? 1 : 2);
+  const sceneAt = (x, y) => { const r = $('sceneWrap').getBoundingClientRect(); return { x: r.left + r.width * x, y: r.top + r.height * y }; };
+  /* вспышка у барабанов по тому, что выпало: пара, тройка, каре или плохая комбинация; false — не рисовалась */
+  function toonCombo(good, bad) {
+    const lv = toonLevel();
+    if (!lv) return false;
+    const n = good.reduce((a, p) => Math.max(a, p.count || 2), 0);
+    Toon.combo($('reels').getBoundingClientRect(), !good.length ? (bad.length ? 'bad' : '') : n >= 4 ? 'quad' : n >= 3 ? 'triple' : 'pair', sceneAt(0.3, 0.3), lv === 1);
+    return true;
+  }
   let shownMoney = 0, moneyRaf = 0;
   function tweenMoney(to) {
     const m = $('money');
@@ -568,9 +580,13 @@
     if (r.yes > 0) bits.push(`развилок принято: ${r.yes}`);
     const el = $('recap');
     el.innerHTML = `<b>${r.from}–${r.to} лет · заработано ${money(r.earned)}</b><span>${esc(bits.length ? bits.join(' · ') : 'Тихая пятилетка: всё по-прежнему')}</span>`;
+    el.getAnimations().forEach((a) => a.cancel());
     el.hidden = false;
     clearTimeout(recapTimer);
-    recapTimer = setTimeout(hideRecap, RECAP_MS);
+    /* влетает смазом и уходит, сплющиваясь в черту; уход укладывается в RECAP_MS. По касанию и под окном — сразу */
+    const lv = toonLevel();
+    if (lv) Toon.arrive(el, { from: 60, ms: 380, dust: lv === 2 ? 3 : 0 });
+    recapTimer = setTimeout(() => (lv ? Toon.shrinkOut(el, hideRecap) : hideRecap()), RECAP_MS - (lv ? 220 : 0));
   }
   function hideRecap() { clearTimeout(recapTimer); $('recap').hidden = true; }
   $('recap').addEventListener('click', hideRecap);
@@ -613,7 +629,14 @@
     if (!value) return;
     const ride = Art.VEHICLE_NAMES[vehicleTier(S)];
     pushLog(`Рубеж: на счету ${short(value)}. В колоду легла карта Шанса` + (ride ? `, новый транспорт: ${ride.toLowerCase()}` : ''), null, 'star');
-    setTimeout(() => { floatLabel(`Рубеж ${short(value)}`, 'plain', { x: 0.3, y: 0.62 }); confetti(26, false); if (!lostLife()) sfx.big(); }, reduceMotion ? 0 : 750);
+    setTimeout(() => {
+      if (toonLevel()) {
+        /* штамп справа от суммы, в строке «цель $1 000 000» над полосой денег */
+        const r = $('money').getBoundingClientRect(), w = Math.min(r.width, 200);
+        Toon.stamp({ left: r.left, top: r.top, width: w, height: r.height }, `Рубеж ${short(value)}`, { x: Math.min(innerWidth - 90, r.left + w + 100), y: r.top + r.height / 2 });
+      } else { floatLabel(`Рубеж ${short(value)}`, 'plain', { x: 0.3, y: 0.62 }); confetti(26, false); }
+      if (!lostLife()) sfx.big();
+    }, reduceMotion ? 0 : 750);
   }
 
   function showResult(res) {
@@ -649,12 +672,13 @@
       charAct('shake');
       floatLabel(signed(res.event || bad[0].money), 'bad');
       pulse($('money'), 'hurt');
+      toonCombo([], bad);
     } else if (good.length) {
       if (!lostLife()) (big ? sfx.big : sfx.good)();
       charAct('jump');
       floatLabel(res.event > 0 ? signed(res.event) : gainText(res.gain) || good[0].text, '');
       if (cash > 0) { coinFly(big ? 9 : 5); setTimeout(() => pulse($('money'), 'bump'), reduceMotion ? 0 : 560); }
-      if (big) confetti(22, false);
+      if (!toonCombo(good, []) && big) confetti(22, false);
     } else if (res.tone === 'fork' && !lostLife()) sfx.fork();
 
     res.levelUps.forEach((u, i) => {
@@ -742,6 +766,8 @@
     const prev = { job: S.job, home: S.home };
     const res = C.choose(S, idx);
     if (!res) return;
+    /* выбор делает игрок сам, поэтому веер есть на любой скорости; нет только без анимаций и на проигрыше */
+    if (!Toon.off && !lostLife()) Toon.pick($(idx === 'gold' ? 'forkG' : idx ? 'forkB' : 'forkA').getBoundingClientRect());
     forkOpen = false;
     $('forkLay').hidden = true;
     const cards = res.cards.map((c) => `${cardWord(c.n)} ${C.CARD_NAME[c.sym]}`).join(', ');
@@ -1387,6 +1413,7 @@
       alt: 'Выйти на пенсию',
       altAction: retireNow,
     });
+    if (!Toon.off && !document.hidden) Toon.arrive($('modalBox'), { say: 'МИЛЛИОН!' });
     return true;
   }
   function retireNow() {
@@ -1578,6 +1605,7 @@
 
   /* ---------- Управление ---------- */
   $('spinBtn').addEventListener('click', manualSpin);
+  Toon.squash($('spinBtn'));
   $('autoBtn').addEventListener('click', () => {
     M.auto = !M.auto;
     render(); save();

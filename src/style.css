@@ -652,6 +652,8 @@ img, svg { display: block; }
 
 /* Летящие монеты и конфетти */
 .fly { position: fixed; inset: 0; z-index: 60; pointer-events: none; overflow: hidden; }
+/* рисованные эффекты (toon.js): один canvas поверх всего, нажатий не ловит */
+.toon { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 60; pointer-events: none; }
 .fly img, .fly i { position: absolute; left: 0; top: 0; will-change: transform; }
 .fly img { width: 26px; height: 26px; margin: -13px 0 0 -13px; }
 .fly i { width: 9px; height: 13px; border-radius: 2px; margin: -6px 0 0 -4px; }

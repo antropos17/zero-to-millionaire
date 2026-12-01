@@ -16,10 +16,10 @@ const fonts = JSON.parse(fs.readFileSync(path.join(fontsDir, 'faces.json'), 'utf
 const core = noExport(read('core.js'));
 /* звуки: выбранные дубли earshot (tools/sfx.json, assets/sounds) как SOUND_DATA для блока «Звук» в ui.js */
 const sounds = require('./sound-data.js');
-const ui = `const SOUND_DATA = ${JSON.stringify(sounds.game)};\n` + noExport(read('art.js')) + '\n' + read('ui.js');
+const ui = `const SOUND_DATA = ${JSON.stringify(sounds.game)};\n` + noExport(read('art.js')) + '\n' + read('toon.js') + '\n' + read('ui.js');
 
 /* сборка не выпускает файл с синтаксической ошибкой: оба скрипта сначала компилируются */
-for (const [name, code] of [['core.js', core], ['art.js + ui.js', ui]]) {
+for (const [name, code] of [['core.js', core], ['art.js + toon.js + ui.js', ui]]) {
   try { new vm.Script(code, { filename: name }); } catch (e) { console.error('СИНТАКСИЧЕСКАЯ ОШИБКА в ' + name + ': ' + e.message); process.exit(1); }
 }
 
