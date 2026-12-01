@@ -36,7 +36,8 @@ const policies = {
       if (s.health < 40) Core.act(s, 'gym');
       const nj = Core.nextJob(s);
       Core.setFocus(s, s.health < 35 ? 'health' : (nj && Core.age(s) < 40 ? 'study' : 'work'));
-      if (s.money > Core.GOAL * 0.6) return;
+      /* состояние, а не наличные: после трат бот не начинает снова скупать доходное */
+      if (Core.worth(s) > Core.GOAL * 0.6) return;
       const opts = SHOP.filter((k) => k !== 'add:study' || (nj && s.bought.study < 6)).map((k) => [k, Core.costOf(s, k)])
         .filter((o) => o[1] != null && s.money >= o[1] * 2).sort((a, b) => a[1] - b[1]);
       if (opts.length) Core.act(s, opts[0][0]);
@@ -51,7 +52,8 @@ const policies = {
     turn(s) {
       promote(s);
       if (s.health < 40) Core.act(s, 'gym');
-      if (s.money > Core.GOAL * 0.6) return;
+      /* состояние, а не наличные: после трат бот не начинает снова скупать доходное */
+      if (Core.worth(s) > Core.GOAL * 0.6) return;
       const opts = SHOP.map((k) => [k, Core.costOf(s, k)]).filter((o) => o[1] != null && s.money >= o[1] * 2).sort((x, y) => x[1] - y[1]);
       if (opts.length) Core.act(s, opts[0][0]);
     },
@@ -64,11 +66,11 @@ const policies = {
       promote(s);
       if (s.health < 55) Core.act(s, 'gym');
       const nj = Core.nextJob(s);
-      const studying = nj && Core.monthsLeft(s) > 120 && s.money < Core.GOAL * 0.5;
+      const studying = nj && Core.monthsLeft(s) > 120 && Core.worth(s) < Core.GOAL * 0.5;
       Core.setFocus(s, studying ? 'study' : 'work');
       const left = Core.monthsLeft(s);
       for (let guard = 0; guard < 20; guard++) {
-        if (s.money > Core.GOAL * 0.7) break;
+        if (Core.worth(s) > Core.GOAL * 0.7) break;
         const ev = Core.expected(s), inc = ev - Core.passive(s);
         const gainOf = (kind) => { const t = JSON.parse(JSON.stringify(s)); return Core.act(t, kind) ? Core.expected(t) - ev : 0; };
         const opts = [];
@@ -100,7 +102,7 @@ const policies = {
     },
     charge(s) {
       if (s.health < 45) return 'health';
-      return Core.nextJob(s) && Core.monthsLeft(s) > 120 && s.money < Core.GOAL * 0.5 ? 'study' : 'work';
+      return Core.nextJob(s) && Core.monthsLeft(s) > 120 && Core.worth(s) < Core.GOAL * 0.5 ? 'study' : 'work';
     },
     trait: (opts) => ['scholar', 'financier', 'workaholic', 'frugal', 'heir', 'athlete', 'lucky', 'social'].find((t) => opts.includes(t)),
   },
@@ -156,7 +158,8 @@ function run(name, legacy, seed, life) {
     /* Своё дело: когда куплена ступень и за сколько месяцев её прибавка окупит цену при нынешних должности и связях */
     for (let k = b0 + 1; k <= s.biz; k++) s._biz.push({ k, age: Core.age(s), pay: Core.BIZ[k - 1].cost / (Core.bizIncome(s, k) - Core.bizIncome(s, k - 1)) });
     /* SPEND=1 вместе со STAY=1: после миллиона бот докупает жильё, как игрок, который играет дальше (боты сами перестают покупать около $600–700 тыс.) */
-    if (STAY && process.env.SPEND && s.wonAt != null) while (Core.act(s, 'home'));
+    /* и траты (раздел «Траты»): самую дешёвую из некупленных, как только на неё хватает */
+    if (STAY && process.env.SPEND && s.wonAt != null) { while (Core.act(s, 'home')); for (const id of Core.SPEND_IDS) if (!Core.hasSpend(s, id) && !Core.act(s, 'spend:' + id)) break; }
     if (p.ads && Core.boostReady(s)) Core.startBoost(s);
     const pick = p.charge && Core.canCharge(s) ? p.charge(s) : null;
     if (pick) charges++;
@@ -168,22 +171,22 @@ function run(name, legacy, seed, life) {
 }
 
 function report(name, legacy, life, n = +process.env.N || 600) {
-  let wins = 0; const ages = [], finals = [], jobs = [], decks = [], peaks = [], ads = []; let forks = 0, charges = 0, reel = 0, capped = 0, mint = 0, sick = 0, ref = 0; const club = [0, 0, 0, 0, 0], biz = [0, 0, 0, 0, 0], bizAge = [[], [], [], []], bizPay = [[], [], [], []]; const goals = {};
+  let wins = 0; const spends = [], ages = [], finals = [], jobs = [], decks = [], peaks = [], ads = []; let forks = 0, charges = 0, reel = 0, capped = 0, mint = 0, sick = 0, ref = 0; const club = [0, 0, 0, 0, 0], biz = [0, 0, 0, 0, 0], bizAge = [[], [], [], []], bizPay = [[], [], [], []]; const goals = {};
   for (let i = 0; i < n; i++) {
     const s = run(name, legacy, 1000 + i, life);
     forks += s._forks; charges += s._charges; reel += s.reels4 ? 1 : 0; mint += s.up.mint; sick += s.up.sick; ref += s.up.ref; club[s.up.club] += 1; biz[s.biz] += 1; s._biz.forEach((b) => { bizAge[b.k - 1].push(b.age); bizPay[b.k - 1].push(b.pay); }); ads.push(s.ads); if (s.ads >= Core.AD_LIMIT) capped++;
     if (s.wonAt != null) { wins++; ages.push(Core.START_AGE + s.wonAt / Core.YEAR); } else finals.push(s.money);
-    peaks.push(s.peak);
+    peaks.push(s.peak); spends.push(s.spends.length);
     jobs.push(s.job); decks.push(Core.deckSize(s));
     Core.goalsMet(s).forEach((g) => { goals[g] = (goals[g] || 0) + 1; });
   }
   const sort = (a) => a.sort((x, y) => x - y);
-  bizAge.forEach(sort); bizPay.forEach(sort); sort(ages); sort(finals); sort(jobs); sort(decks); sort(peaks); sort(ads);
+  bizAge.forEach(sort); bizPay.forEach(sort); sort(spends); sort(ages); sort(finals); sort(jobs); sort(decks); sort(peaks); sort(ads);
   const q = (a, p) => (a.length ? a[Math.floor((a.length - 1) * p)] : NaN);
   console.log(
     `${name.padEnd(9)} наследие=${legacy}  побед ${(100 * wins / n).toFixed(0).padStart(3)}%` +
     `  миллион p10/med/p90: ${q(ages, 0.1).toFixed(0)}/${q(ages, 0.5).toFixed(0)}/${q(ages, 0.9).toFixed(0)}` +
-    `  проигравшие med: $${Math.round(q(finals, 0.5))}  должность: ${q(jobs, 0.5)}  развилок: ${(forks / n).toFixed(1)}  звёзд: ${(charges / n).toFixed(1)}  колода: ${q(decks, 0.5)}  двор/больничный: ${Math.round(100 * mint / n)}%/${Math.round(100 * sick / n)}%  клуб 0/1/2/3/4: ${club.map((x) => Math.round(100 * x / n)).join('/')}%  рекомендации: ${Math.round(100 * ref / n)}%  дело 0/1/2/3/4: ${biz.map((x) => Math.round(100 * x / n)).join('/')}%  ступень купили%/возраст/окупаемость мес: ${bizAge.map((a, i) => `${Math.round(100 * a.length / n)}/${a.length ? q(a, 0.5) : '-'}/${a.length ? Math.round(q(bizPay[i], 0.5)) : '-'}`).join(' ')}` + (policies[name].ads ? `  реклама med/max: ${q(ads, 0.5)}/${q(ads, 1)}, упёрлись в лимит ${Math.round(100 * capped / n)}%` : '') + (STAY ? `  к 65: med $${(q(peaks, 0.5) / 1e6).toFixed(1)} млн, $5M ${Math.round(100 * peaks.filter((x) => x >= 5e6).length / n)}%, $25M ${Math.round(100 * peaks.filter((x) => x >= 2.5e7).length / n)}%, $100M ${Math.round(100 * peaks.filter((x) => x >= 1e8).length / n)}%` : '')
+    `  проигравшие med: $${Math.round(q(finals, 0.5))}  должность: ${q(jobs, 0.5)}  развилок: ${(forks / n).toFixed(1)}  звёзд: ${(charges / n).toFixed(1)}  колода: ${q(decks, 0.5)}  двор/больничный: ${Math.round(100 * mint / n)}%/${Math.round(100 * sick / n)}%  клуб 0/1/2/3/4: ${club.map((x) => Math.round(100 * x / n)).join('/')}%  рекомендации: ${Math.round(100 * ref / n)}%  дело 0/1/2/3/4: ${biz.map((x) => Math.round(100 * x / n)).join('/')}%  ступень купили%/возраст/окупаемость мес: ${bizAge.map((a, i) => `${Math.round(100 * a.length / n)}/${a.length ? q(a, 0.5) : '-'}/${a.length ? Math.round(q(bizPay[i], 0.5)) : '-'}`).join(' ')}` + (policies[name].ads ? `  реклама med/max: ${q(ads, 0.5)}/${q(ads, 1)}, упёрлись в лимит ${Math.round(100 * capped / n)}%` : '') + (STAY && process.env.SPEND ? `  трат med/p10/p90: ${q(spends, 0.5)}/${q(spends, 0.1)}/${q(spends, 0.9)}, ≥3: ${Math.round(100 * spends.filter((x) => x >= 3).length / n)}%` : '') + (STAY ? `  к 65: med $${(q(peaks, 0.5) / 1e6).toFixed(1)} млн, $5M ${Math.round(100 * peaks.filter((x) => x >= 5e6).length / n)}%, $25M ${Math.round(100 * peaks.filter((x) => x >= 2.5e7).length / n)}%, $100M ${Math.round(100 * peaks.filter((x) => x >= 1e8).length / n)}%` : '')
   );
   return goals;
 }
