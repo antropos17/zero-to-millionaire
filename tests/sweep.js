@@ -1,12 +1,14 @@
 /* Проходит целую жизнь (до 65 лет или конца игры) по кадру на месяц с покупками и ловит любые сдвиги элементов на всём пути.
-   Порог: вертикальных сдвигов 0, иначе код выхода 1. Сдвиги в первые 500 мс после покупки 4-го барабана или множителя
-   не считаются (ответ на нажатие игрока), но печатаются отдельно. Горизонтальные печатаются по элементам, но порога у них нет:
+   Порог: вертикальных сдвигов 0, иначе код выхода 1. Сдвиги до 3px в первые 500 мс после покупки 4-го барабана или множителя
+   не считаются (ответ на нажатие игрока), но печатаются отдельно; больше 3px — в счёт как обычные. Горизонтальные печатаются по элементам, но порога у них нет:
    жизнь случайная, и их число зависит от её событий (ширина множителя ×N на поздних улучшениях, «Удачные годы»), а не от вёрстки. */
 const chromium = require('playwright')[process.env.BROWSER || 'chromium']; // BROWSER=webkit|firefox
 const path = require('path');
 const file = 'file://' + path.resolve(process.argv[2]);
-/* сдвиг в первые INPUT_MS после нажатия игрока, которое раскрывает место в слоте, рывком не считается (см. opened ниже) */
-const INPUT_MS = 500;
+/* сдвиг до INPUT_PX включительно в первые INPUT_MS после нажатия игрока, которое раскрывает место в слоте, рывком не считается (см. opened ниже).
+   Величина — по той оси, по которой сдвиг считается: |dy| у вертикального, |dx| у горизонтального, те же целые px, что в печати.
+   Сдвиг больше INPUT_PX и в окне идёт в счёт как обычный */
+const INPUT_MS = 500, INPUT_PX = 3;
 (async () => {
   const browser = await chromium.launch();
   let grand = 0, vert = 0, goal = 0, wait = 0, skipped = 0;
@@ -145,12 +147,13 @@ const INPUT_MS = 500;
        левый край уезжает на 23–24px и возвращается. Сколько раз — зависит от числа «Удачных лет» в жизни, поэтому отдельно */
     const expected = (s) => s.label === '#jobText' || (s.label === '#goalText' && !s.dy);
     const other = out.shifts.filter((s) => !expected(s));
-    const rest = other.filter((s) => !s.input), inWin = other.filter((s) => s.input);
+    const small = (s) => s.input && Math.abs(s.dy || s.dx) <= INPUT_PX;
+    const rest = other.filter((s) => !small(s)), inWin = other.filter(small);
     skipped += inWin.length;
     for (const s of inWin) skippedBy[s.label] = (skippedBy[s.label] || 0) + 1;
     grand += rest.length; vert += rest.filter((s) => s.dy).length; wait += out.wait;
     goal += out.shifts.filter((s) => s.label === '#goalText' && !s.dy).length;
-    console.log(`\n== вкладка ${tab}, ${name}: жизнь до ${out.status} (${out.months} мес., ${out.frames} кадров, ожидания окна развилки ${out.wait} (дольше всего ${out.waitMax} подряд), ${Math.round((Date.now() - tl) / 1000)} с), сдвигов всего ${out.shifts.length}, кроме смены должности и подписи цели: ${rest.length}, ещё ${inWin.length} в ${INPUT_MS} мс после покупки барабана или множителя (окно накрывает ${out.cover} % жизни)`);
+    console.log(`\n== вкладка ${tab}, ${name}: жизнь до ${out.status} (${out.months} мес., ${out.frames} кадров, ожидания окна развилки ${out.wait} (дольше всего ${out.waitMax} подряд), ${Math.round((Date.now() - tl) / 1000)} с), сдвигов всего ${out.shifts.length}, кроме смены должности и подписи цели: ${rest.length}, ещё ${inWin.length} до ${INPUT_PX}px в ${INPUT_MS} мс после покупки барабана или множителя (окно накрывает ${out.cover} % жизни)`);
     console.log('   высоты строк за всю жизнь:', out.rowSets.length === 1 ? 'одни и те же: ' + out.rowSets[0] : out.rowSets.length + ' вариантов: ' + out.rowSets.slice(0, 4).join(' | '));
     for (const [k, v] of Object.entries(by).sort((a, b) => b[1].n - a[1].n).slice(0, 8)) console.log(`   ${String(v.n).padStart(4)}×  ${k}   до ${v.dy}px по вертикали, ${v.dx}px по горизонтали, высота ±${v.dh}px`);
     /* все вертикальные сдвиги из счётчика вертикальных, даже разовые, которые не попали в 8 самых частых */
@@ -163,6 +166,6 @@ const INPUT_MS = 500;
     await ctx.close();
   }
   await browser.close();
-  console.log('\nлишних сдвигов:', grand, `(вертикальных ${vert}, горизонтальных ${grand - vert}); подпись цели на «Удачном году» отдельно: ${goal}; после покупки барабана или множителя не считаются: ${skipped}${skipped ? ' (' + Object.entries(skippedBy).map(([k, n]) => k + ' ' + n + '×').join(', ') + ')' : ''}; ожидания окна развилки: ${wait} кадров; время ${Math.round((Date.now() - t0) / 1000)} с`);
+  console.log('\nлишних сдвигов:', grand, `(вертикальных ${vert}, горизонтальных ${grand - vert}); подпись цели на «Удачном году» отдельно: ${goal}; до ${INPUT_PX}px после покупки барабана или множителя не считаются: ${skipped}${skipped ? ' (' + Object.entries(skippedBy).map(([k, n]) => k + ' ' + n + '×').join(', ') + ')' : ''}; ожидания окна развилки: ${wait} кадров; время ${Math.round((Date.now() - t0) / 1000)} с`);
   if (vert) { console.log(`ПРОВАЛ: вертикальных сдвигов ${vert}, код выхода 1`); process.exitCode = 1; }
 })();
