@@ -1318,7 +1318,10 @@
     sal.title = hf < 1 ? 'Зарплата урезана из-за здоровья' : 'Зарплата в месяц';
     $('stPassive').textContent = short(C.passive(s));
     const nj = C.nextJob(s);
-    $('stSkill').innerHTML = s.skill + (nj ? `<small>/${C.jobNeed(s)}</small>` : '');
+    const need = nj ? C.jobNeed(s) : 0, sk = $('stSkill');
+    sk.innerHTML = s.skill + (nj ? `<small>/${need}</small><span class="hp sk"><span class="hp-fill" style="width:${Math.min(100, s.skill / need * 100)}%"></span></span>` : '');
+    sk.title = nj ? `Навык ${s.skill} из ${need} для повышения` : '';
+    fitSkill();
     $('stNetwork').textContent = s.network;
     const hp = Math.round(s.health);
     $('stHealth').textContent = hp;
@@ -2048,17 +2051,29 @@
   }
 
   /* Крупный системный шрифт (Android: textZoom) не знает ширины экрана: проверяем, влезли ли подписи, и только тогда
-     берём короткие слова в чипах и убираем значки фокуса. Ширина рядов от этого не меняется, высота тоже */
+     берём короткие слова в чипах, ужимаем фокус, кнопки слота и вкладки (классы по шагам). Высота рядов не меняется */
+  function over(e) { return e.scrollWidth > e.clientWidth + 0.5; }
+  function steps(box, list, cut) { box.classList.remove(...list); for (const c of list) { if (!cut()) break; box.classList.add(c); } }
   function fitLabels() {
-    const over = (e) => e.scrollWidth > e.clientWidth + 0.5;
+    const probe = document.createElement('i');
+    probe.style.cssText = 'position:absolute;visibility:hidden;font-size:100px';
+    document.body.append(probe);
+    document.documentElement.style.setProperty('--tz', Math.max(1, parseFloat(getComputedStyle(probe).fontSize) / 100));
+    probe.remove();
     const chips = document.querySelector('.chips'), focus = document.querySelector('.focus');
-    chips.classList.remove('short');
-    chips.classList.toggle('short', Array.from(chips.querySelectorAll('dt')).some(over));
-    const cut = () => Array.from(focus.querySelectorAll('button span')).some(over);
-    focus.classList.remove('tight', 'tighter');
-    if (cut()) focus.classList.add('tight');
-    if (cut()) focus.classList.add('tighter');
+    steps(chips, ['short'], () => Array.from(chips.querySelectorAll('dt')).some(over));
+    steps(focus, ['tight', 'tighter', 'tightest'], () => Array.from(focus.querySelectorAll('button span')).some(over));
+    /* меряем по самой длинной подписи «Авто», чтобы класс не менялся от нажатия */
+    const auto = $('autoBtn'), was = auto.textContent;
+    auto.textContent = 'Авто: выкл';
+    steps(document.querySelector('.slot'), ['tight', 'tighter'], () => over(document.querySelector('.ctrl')));
+    auto.textContent = was;
+    const tabs = document.querySelector('.tabs');
+    steps(tabs, ['tight'], () => over(tabs));
+    fitSkill();
   }
+  /* значение навыка «120/461» не влезло в чип: число и полоска до повышения (CSS: .chips dd.fit) */
+  function fitSkill() { const e = $('stSkill'); e.classList.remove('fit'); e.classList.toggle('fit', over(e)); }
   if (window.ResizeObserver) {
     const ro = new ResizeObserver(() => fitLabels());
     ro.observe(document.querySelector('.chips'));
