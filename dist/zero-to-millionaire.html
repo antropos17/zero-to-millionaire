@@ -314,8 +314,9 @@ img, svg { display: block; }
   font-family: var(--display);
   font-weight: 700;
   font-size: var(--money-max);
-  /* --len — число знаков суммы (ставит ui.js); 110px оставлены подписи справа, 0.68em — ширина цифры Unbounded (замер) */
-  font-size: min(var(--money-max), calc((100cqi - 110px) / var(--len, 10) / 0.68));
+  /* --len — число знаков суммы (ставит ui.js); 110px оставлены подписи справа, 0.68em — ширина цифры Unbounded (замер);
+     --tz — во сколько раз крупный системный шрифт увеличил текст (ставит fitLabels): подпись справа шире, сумма мельче */
+  font-size: min(var(--money-max), calc((100cqi - 110px * var(--tz, 1)) / var(--len, 10) / 0.68 / var(--tz, 1)));
   line-height: 1.05;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
@@ -352,6 +353,11 @@ img, svg { display: block; }
 /* короткая подпись, если полная не влезла (узкий экран, крупный системный шрифт): класс ставит fitLabels в ui.js */
 .chips dt .s, .chips.short dt .l { display: none; }
 .chips.short dt .s { display: inline; }
+/* значение навыка не влезло целиком («120/461»): число и полоска до повышения, как у здоровья; класс ставит fitSkill в ui.js */
+.chips .sk { display: none; }
+.chips dd.fit small { display: none; }
+.chips dd.fit .sk { display: block; }
+.sk .hp-fill { background: var(--blue); }
 .hp { display: block; height: 4px; border-radius: 2px; background: #D9D5C7; margin-top: 2px; overflow: hidden; }
 .hp-fill { display: block; height: 100%; border-radius: 2px; background: var(--green); transition: width 0.4s; }
 .hp-fill.mid { background: var(--yellow-d); }
@@ -397,10 +403,13 @@ img, svg { display: block; }
 .focus .charge::before { inset: -11px 0 -11px -4px; }
 .focus button span { overflow: hidden; text-overflow: ellipsis; }
 .focus button[aria-checked="true"] { background: var(--navy); color: #fff; }
-/* подписи не влезли целиком (крупный системный шрифт): без значков, как на самых узких экранах; класс ставит fitLabels */
-.focus.tight button[data-focus] img { display: none; }
-/* и это не помогло (320px и уже): шрифт фокуса мельче; высоту ряда задаёт звезда, она не меняется */
-.focus.tighter button[data-focus] { font-size: 10.5px; padding-left: 2px; padding-right: 2px; }
+/* подписи не влезли целиком (крупный системный шрифт): сначала меньше поля и значки, потом шрифт 10px (при 130 % это 13px),
+   и только если и так не влезло — без значков. Высоту ряда задаёт звезда, она не меняется. Классы ставит fitLabels */
+.focus.tight { gap: 3px; }
+.focus.tight button[data-focus] { padding-left: 2px; padding-right: 2px; gap: 1px; }
+.focus.tight button[data-focus] img { width: 14px; height: 14px; }
+.focus.tighter button[data-focus] { font-size: 10px; }
+.focus.tightest button[data-focus] img { display: none; }
 /* Звезда «Своего месяца»: заполняется пустыми месяцами */
 .focus .charge {
   flex: none;
@@ -500,6 +509,15 @@ img, svg { display: block; }
 .ctrl .btn-spin { position: relative; }
 .ctrl .btn-spin::before { content: ''; position: absolute; inset: -6px 0 -5px; }
 #autoBtn[aria-pressed="true"] { background: var(--navy); color: #fff; }
+/* «Крутить», «Авто: выкл» и «×1» не влезли рядом с барабанами (320px, крупный шрифт): сначала меньше поля, промежутки
+   и шрифт «Авто» и «×1», потом и шрифт «Крутить»; размеры барабанов и высоты кнопок те же. Классы ставит fitLabels */
+.slot.tight { column-gap: 6px; }
+.slot.tight .reels { padding-left: 4px; padding-right: 4px; }
+.slot.tight .ctrl .btn-spin { padding-left: 4px; padding-right: 4px; }
+.slot.tight .ctrl .btn-small { font-size: 11.5px; padding-left: 4px; padding-right: 4px; }
+.slot.tighter .ctrl { column-gap: 4px; }
+.slot.tighter .ctrl .btn-spin { font-size: 13px; }
+.slot.tighter .ctrl .btn-small { font-size: 10px; }
 
 /* ---------- Вкладки и покупки ---------- */
 .desk { display: flex; flex-direction: column; background: var(--paper); border: var(--line); border-radius: 20px; overflow: hidden; }
@@ -523,6 +541,9 @@ img, svg { display: block; }
 .tabs button { position: relative; }
 /* зона нажатия вкладки 48px: заходит в поля полосы вкладок */
 .tabs button::before { content: ''; position: absolute; inset: -6px 0; }
+/* вкладки не влезли в ширину (320px, крупный шрифт): промежутки и поля меньше; класс ставит fitLabels */
+.tabs.tight { gap: 2px; padding-left: 4px; padding-right: 4px; }
+.tabs.tight button { padding-left: 2px; padding-right: 2px; gap: 3px; }
 .tabs button[aria-selected="true"] { background: var(--paper); color: var(--navy); box-shadow: inset 0 0 0 2px var(--navy); }
 .badge[data-empty="1"] { visibility: hidden; }
 .badge { min-width: 19px; height: 19px; padding: 0 5px; border-radius: 999px; background: var(--green); color: #fff; font-size: 12px; font-weight: 900; line-height: 19px; }
@@ -713,6 +734,8 @@ img, svg { display: block; }
 .modal .how li { display: grid; grid-template-columns: 30px 1fr; gap: 10px; align-items: center; font-size: 14px; line-height: 1.3; }
 .modal .how img { width: 30px; height: 30px; }
 .modal .btn-spin { min-height: 48px; }
+/* 17px — мельче крупного текста (18,66px жирным): белый на #F0503C 3,55:1, на #D63B27 4,65:1 (нужно 4,5) */
+.modal .btn-spin:not(:disabled) { background: #D63B27; }
 .fork-head { display: flex; align-items: center; gap: 12px; }
 .fork-head img { width: 50px; height: 50px; flex: none; animation: sympop 0.5s cubic-bezier(0.3, 1.5, 0.5, 1); }
 .fork-kind { font-size: 12.5px; font-weight: 800; color: var(--muted); }
@@ -1128,7 +1151,7 @@ html[data-theme="dusk"] .screen { background: radial-gradient(circle at 50% 18%,
         </div>
         <p class="forecast" id="forecast"></p>
         <dl class="chips">
-          <div><dt><span class="l">Зарплата</span><span class="s">Доход</span></dt><dd id="stSalary"></dd></div>
+          <div><dt><span class="l">Зарплата</span><span class="s">Работа</span></dt><dd id="stSalary"></dd></div>
           <div><dt>Пассив</dt><dd id="stPassive"></dd></div>
           <div><dt>Навык</dt><dd id="stSkill"></dd></div>
           <div><dt>Связи</dt><dd id="stNetwork"></dd></div>
@@ -5362,7 +5385,10 @@ const Toon = (() => {
     sal.title = hf < 1 ? 'Зарплата урезана из-за здоровья' : 'Зарплата в месяц';
     $('stPassive').textContent = short(C.passive(s));
     const nj = C.nextJob(s);
-    $('stSkill').innerHTML = s.skill + (nj ? `<small>/${C.jobNeed(s)}</small>` : '');
+    const need = nj ? C.jobNeed(s) : 0, sk = $('stSkill');
+    sk.innerHTML = s.skill + (nj ? `<small>/${need}</small><span class="hp sk"><span class="hp-fill" style="width:${Math.min(100, s.skill / need * 100)}%"></span></span>` : '');
+    sk.title = nj ? `Навык ${s.skill} из ${need} для повышения` : '';
+    fitSkill();
     $('stNetwork').textContent = s.network;
     const hp = Math.round(s.health);
     $('stHealth').textContent = hp;
@@ -6092,17 +6118,29 @@ const Toon = (() => {
   }
 
   /* Крупный системный шрифт (Android: textZoom) не знает ширины экрана: проверяем, влезли ли подписи, и только тогда
-     берём короткие слова в чипах и убираем значки фокуса. Ширина рядов от этого не меняется, высота тоже */
+     берём короткие слова в чипах, ужимаем фокус, кнопки слота и вкладки (классы по шагам). Высота рядов не меняется */
+  function over(e) { return e.scrollWidth > e.clientWidth + 0.5; }
+  function steps(box, list, cut) { box.classList.remove(...list); for (const c of list) { if (!cut()) break; box.classList.add(c); } }
   function fitLabels() {
-    const over = (e) => e.scrollWidth > e.clientWidth + 0.5;
+    const probe = document.createElement('i');
+    probe.style.cssText = 'position:absolute;visibility:hidden;font-size:100px';
+    document.body.append(probe);
+    document.documentElement.style.setProperty('--tz', Math.max(1, parseFloat(getComputedStyle(probe).fontSize) / 100));
+    probe.remove();
     const chips = document.querySelector('.chips'), focus = document.querySelector('.focus');
-    chips.classList.remove('short');
-    chips.classList.toggle('short', Array.from(chips.querySelectorAll('dt')).some(over));
-    const cut = () => Array.from(focus.querySelectorAll('button span')).some(over);
-    focus.classList.remove('tight', 'tighter');
-    if (cut()) focus.classList.add('tight');
-    if (cut()) focus.classList.add('tighter');
+    steps(chips, ['short'], () => Array.from(chips.querySelectorAll('dt')).some(over));
+    steps(focus, ['tight', 'tighter', 'tightest'], () => Array.from(focus.querySelectorAll('button span')).some(over));
+    /* меряем по самой длинной подписи «Авто», чтобы класс не менялся от нажатия */
+    const auto = $('autoBtn'), was = auto.textContent;
+    auto.textContent = 'Авто: выкл';
+    steps(document.querySelector('.slot'), ['tight', 'tighter'], () => over(document.querySelector('.ctrl')));
+    auto.textContent = was;
+    const tabs = document.querySelector('.tabs');
+    steps(tabs, ['tight'], () => over(tabs));
+    fitSkill();
   }
+  /* значение навыка «120/461» не влезло в чип: число и полоска до повышения (CSS: .chips dd.fit) */
+  function fitSkill() { const e = $('stSkill'); e.classList.remove('fit'); e.classList.toggle('fit', over(e)); }
   if (window.ResizeObserver) {
     const ro = new ResizeObserver(() => fitLabels());
     ro.observe(document.querySelector('.chips'));
