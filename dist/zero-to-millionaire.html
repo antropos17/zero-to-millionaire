@@ -332,8 +332,10 @@ img, svg { display: block; }
 @keyframes bump { 40% { transform: scale(1.09); } }
 .money.hurt { animation: hurt 0.4s ease-out; }
 @keyframes hurt { 25% { transform: translateX(-4px); color: var(--red); } 55% { transform: translateX(4px); } 80% { transform: translateX(-2px); } }
-/* подпись справа от денег: в одну строку, а длинная («миллион есть, играешь до 65») — в две, в той же высоте */
-.goal { font-size: 12.5px; line-height: 1.15; color: var(--muted); min-width: 0; text-align: right; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+/* подпись справа от денег: в одну строку, а длинная («миллион есть, играешь до 65») — в две, в той же высоте.
+   Высота под две строки занята всегда, текст прижат к низу: при переносе подпись не растёт вверх и ничего не сдвигает.
+   safe: если текст не влезет и в две строки (крупный шрифт), видно начало, а не конец */
+.goal { font-size: 12.5px; line-height: 1.15; height: 2.3em; color: var(--muted); min-width: 0; text-align: right; display: flex; flex-direction: column; justify-content: safe flex-end; overflow: hidden; }
 .lane-val { display: none; }
 /* колонка подписей в em: при крупном системном шрифте «Деньги» не налезают на полосу */
 .lane { display: grid; grid-template-columns: 4.2em 1fr; align-items: center; gap: 8px; font-size: 12.5px; }
@@ -466,14 +468,17 @@ img, svg { display: block; }
 @keyframes sympop { 45% { transform: scale(1.22); } }
 .strip { display: flex; flex-direction: column; will-change: transform; }
 .strip img { width: 58px; height: 58px; padding: 7px; }
-/* четвёртый барабан и множитель не появляются рывком: до покупки у них нулевая ширина, после неё они плавно раскрываются */
-.reel { transition: width 0.35s ease, margin 0.35s ease, opacity 0.35s ease; }
-.strip img { transition: width 0.35s ease, padding 0.35s ease; }
+/* четвёртый барабан и множитель не появляются рывком: до покупки у них нулевая ширина, после неё они плавно раскрываются.
+   1,6 с равномерно (и рамка множителя тоже): за кадр барабаны и кнопки сдвигаются меньше чем на 3px даже в долгих кадрах,
+   а при 0,35 с ease ехали по 3–9px за кадр, и test:sweep ловил это как сдвиги вёрстки */
+.reel { transition: width 1.6s linear, margin 1.6s linear, opacity 1.6s linear; }
+.strip img { transition: width 1.6s linear, padding 1.6s linear; }
 .slot:not(.four) .reel.reel-4 { width: 0; margin-left: -6px; opacity: 0; }
 .slot:not(.has-mult) .mult { width: 0; margin-left: -6px; opacity: 0; border-width: 0; }
 /* Множитель: отдельная клетка справа от барабанов. Видна только после покупки. */
-.mult { display: flex; overflow: hidden; transition: width 0.35s ease, margin 0.35s ease, opacity 0.35s ease; width: 34px; height: 58px; flex: none; border-radius: 10px; background: #2B2F66; border: 2px solid #5A5FA0; align-items: center; justify-content: center; color: #9AA0D8; }
-.mult b { font-family: var(--display); font-weight: 700; font-size: 13px; letter-spacing: -0.5px; }
+.mult { display: flex; overflow: hidden; transition: width 1.6s linear, margin 1.6s linear, opacity 1.6s linear, border-width 1.6s linear; width: 34px; height: 58px; flex: none; border-radius: 10px; background: #2B2F66; border: 2px solid #5A5FA0; align-items: center; justify-content: center; color: #9AA0D8; }
+/* надпись во всю ширину клетки, по центру: при смене ×2 → ×10 рамка надписи стоит на месте */
+.mult b { width: 100%; text-align: center; font-family: var(--display); font-weight: 700; font-size: 13px; letter-spacing: -0.5px; }
 .mult.on { background: var(--paper); border-color: var(--paper); color: var(--navy); }
 .mult.on.m2 { background: #BFEFF7; border-color: #BFEFF7; }
 .mult.on.m3 { background: #B9F0D1; border-color: #B9F0D1; }
@@ -865,7 +870,7 @@ img, svg { display: block; }
   .titlebar { padding: 4px 12px; }
   .hud { padding: 6px 12px 8px; gap: 4px; }
   .money-line { --money-max: 23px; height: 25px; }
-  .goal { font-size: 12px; line-height: 1.04; }
+  .goal { font-size: 12px; line-height: 1.04; height: 2.08em; }
   .slot { gap: 5px 10px; padding-top: 7px; }
   .msg { height: 33px; }
   .shop li { padding: 5px 9px; }
