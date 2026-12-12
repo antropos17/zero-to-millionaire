@@ -794,6 +794,8 @@ img, svg { display: block; }
   .scene-wrap { height: 89px; }
   .recap { top: 4px; left: 46px; right: 140px; transform: none; width: auto; max-width: none; padding: 3px 8px; font-size: 11px; animation: none; }
   .recap span { -webkit-line-clamp: 2; }
+  /* на низком и узком телефоне заголовок итога в одну строку: иначе плашка вырастает до 80px и на 4,5 с закрывает дом и семью */
+  .recap b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .titlebar { padding: 4px 12px; }
   .hud { padding: 6px 12px 8px; gap: 4px; }
   .money-line { --money-max: 23px; height: 25px; }
