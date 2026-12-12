@@ -4793,7 +4793,8 @@ const Toon = (() => {
 
   /* ---------- Развилки ---------- */
   function openFork() {
-    if (menuOpen || storeOpen) return;
+    /* «?» успевают нажать за 0,45 с между остановкой барабанов и развилкой: развилка ложилась поверх «Как играть» двумя затемнениями. Кнопка окна (resume) сама откроет развилку */
+    if (menuOpen || storeOpen || modalOpen) return;
     hideRecap();
     const f = C.fork(S);
     if (!f) { schedule(); return; }
