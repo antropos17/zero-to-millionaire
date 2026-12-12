@@ -993,7 +993,8 @@
     }
     if (o.enabled && !r.was) pulse(r.b, 'ready');
     if (!o.enabled) r.b.classList.remove('ready');
-    r.was = !!o.enabled;
+    /* помним «хватает денег», а не «окно не мешает»: после развилки блеск не вспыхивает разом на всех доступных кнопках */
+    r.was = !!(o.can != null ? o.can : o.enabled);
   }
 
   /* Кнопка с ценой: доступность, полоска накопления и «через сколько» */
@@ -1003,7 +1004,7 @@
     return (cost) => {
       const ok = open && cost != null && s.money >= cost;
       const wait = cost != null && s.money < cost && ev > 0 ? Math.ceil((cost - s.money) / ev) : null;
-      return { price: money(cost), sale: mark && s.sale && cost != null ? `−${Math.round(C.SALE_CUT * 100)}%` : '', enabled: ok, progress: cost ? s.money / cost : 0, hint: wait != null && wait <= 600 ? `через ${span(wait)}` : (s.money < 0 ? 'сначала закрой долг' : '') };
+      return { can: cost != null && s.money >= cost, price: money(cost), sale: mark && s.sale && cost != null ? `−${Math.round(C.SALE_CUT * 100)}%` : '', enabled: ok, progress: cost ? s.money / cost : 0, hint: wait != null && wait <= 600 ? `через ${span(wait)}` : (s.money < 0 ? 'сначала закрой долг' : '') };
     };
   }
 
@@ -1044,7 +1045,7 @@
         title: nj.name,
         desc: `Зарплата ${money(C.baseSalary(s))} → ${money(after)}`,
         verb: ready ? 'Повыситься' : 'Навык', price: ready ? 'бесплатно' : `${s.skill} из ${need}`,
-        enabled: open && ready, progress: (s.skill - from) / (need - from), hint: 'растёт от Учёбы',
+        enabled: open && ready, can: ready, progress: (s.skill - from) / (need - from), hint: 'растёт от Учёбы',
       });
     } else setRow(shopRows.job, { title: 'Вершина карьеры', desc: 'Выше только свой единорог, а он у тебя уже есть.', verb: 'Потолок', price: 'карьеры', done: true, progress: 1 });
 
