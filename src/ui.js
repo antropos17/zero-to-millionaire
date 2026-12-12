@@ -1354,6 +1354,8 @@
     $('storeBtn').disabled = s.status !== 'playing';
     document.querySelector('.slot').classList.toggle('four', s.reels4);
     document.querySelector('.slot').classList.toggle('has-mult', s.up.mult > 0);
+    /* значки на барабанах несут звёзды уровня символа: после роста уровня и в новой жизни они не отстают от карт и фокуса */
+    if (phase !== 'spinning') strips.forEach((st, i) => { const im = st.firstElementChild, src = icon(shown[i]); if (st.childElementCount === 1 && im.getAttribute('src') !== src) im.src = src; });
 
     renderAutoBar();
     /* спин мог закончиться уже под открытым меню: сводка в нём не должна отставать */
