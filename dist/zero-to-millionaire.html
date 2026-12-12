@@ -1005,6 +1005,10 @@ img, svg { display: block; }
 .modal.store { width: min(460px, 100%); gap: 10px; }
 .store-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .store-head .btn-small { min-height: 48px; padding: 6px 14px; font-size: 15px; flex: none; }
+/* «Автопокупки» шрифтом 22px шире, чем позволяет окно до ~358px: кнопка «Готово» уезжала за край и обрезалась.
+   На узком экране заголовок мельче, а при крупном системном шрифте переносится по слогам, кнопка остаётся целой */
+.store-head h2 { min-width: 0; overflow-wrap: break-word; hyphens: auto; }
+@media (max-width: 379px) { .store-head h2 { font-size: 17px; } }
 .store-lead { font-size: 13px; color: var(--muted); }
 .store-shelves { display: grid; gap: 18px; }
 /* прокручиваются только полки: «Закрыть» всегда на виду, как в #autoBox */
