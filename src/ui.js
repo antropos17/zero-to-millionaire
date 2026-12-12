@@ -293,6 +293,16 @@
     /* надпись стоит по центру точки, а сцена обрезает лишнее: длинная («Хижина: уровень 12») у края экрана в 360 px уходила за край, поэтому держим её целиком внутри */
     const half = d.offsetWidth / 2 + 4, want = at ? wrap.width * at.x : c.left + c.width / 2 - wrap.left;
     d.style.left = (half * 2 >= wrap.width ? wrap.width / 2 : Math.max(half, Math.min(wrap.width - half, want))) + 'px';
+    /* подписи с точкой (множитель, уровни, рубеж) живут по 1,35 с и стоят почти в одном месте: вторая не ложится на первую, а встаёт на свободное место выше или ниже */
+    if (at) {
+      const h = d.offsetHeight + 2, x = parseFloat(d.style.left), y0 = parseFloat(d.style.top);
+      const near = Array.from($('fx').querySelectorAll('.float.keep')).filter((n) => n !== d && Math.abs(parseFloat(n.style.left) - x) < (n.offsetWidth + d.offsetWidth) / 2 + 4).map((n) => parseFloat(n.style.top));
+      const free = (y) => y >= h && y <= wrap.height && near.every((t) => Math.abs(t - y) >= h);
+      if (!free(y0)) {
+        const spot = near.flatMap((t) => [t + h, t - h]).filter(free).sort((p, q) => Math.abs(p - y0) - Math.abs(q - y0))[0];
+        if (spot !== undefined) d.style.top = spot + 'px';
+      }
+    }
     setTimeout(() => d.remove(), reduceMotion ? 1100 : 1350);
   }
   function coinFly(n) {
