@@ -786,6 +786,8 @@ img, svg { display: block; }
 .charge-opts .opt b, .charge-opts .opt span { grid-column: 2; }
 .modal .later { justify-self: center; font-size: 14px; padding: 4px 10px; }
 .opt:disabled { background: var(--paper-2); color: var(--muted); border-color: #9A9DB8; box-shadow: 0 4px 0 #9A9DB8; cursor: default; }
+/* у кнопок и вариантов своя тень перебивает тёмный ореол фокуса, а белая рамка на кремовом не видна: рамка фокуса тёмная */
+.btn:focus-visible, .opt:focus-visible, .tabs button:focus-visible { outline-color: var(--navy); }
 
 /* Экран загрузки и главное меню */
 .screen { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; padding: 20px; overflow-y: auto; background: radial-gradient(circle at 50% 18%, #4A66F0, var(--blue) 46%, var(--navy)); }
