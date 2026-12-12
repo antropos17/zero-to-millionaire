@@ -553,7 +553,8 @@ img, svg { display: block; }
 /* 16px белым — мелкий текст: на #F0503C 3,55:1, на #D63B27 4,65:1 (нужно 4,5); темы --red не меняют */
 .life-btns .btn-spin:not(:disabled) { background: #D63B27; }
 .life-btns .btn-small:disabled { color: var(--muted); background: var(--paper-2); border-color: #9A9DB8; box-shadow: 0 4px 0 #9A9DB8; cursor: default; }
-.modal .btn-alt { min-height: 48px; font-size: 15px; }
+/* «Удвоить за рекламу: ещё +$12 345» шире кнопки на 360px и уже: переносим на вторую строку, а не режем краем окна */
+.modal .btn-alt { min-height: 48px; font-size: 15px; white-space: normal; text-wrap: balance; }
 .modal .btn-alt[hidden] { display: none; }
 /* в длинном окне прокручивается только текст: кнопки всегда на виду */
 #modalBox { overflow: hidden; grid-template-rows: auto auto minmax(0, 1fr) auto auto; }
