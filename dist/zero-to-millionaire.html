@@ -4839,8 +4839,12 @@ const Toon = (() => {
     fill.style.transition = 'none'; fill.style.width = '0%';
     $('adLay').hidden = false;
     void fill.offsetWidth;
-    fill.style.transition = `width ${ms}ms linear`; fill.style.width = '100%';
-    const left = () => { $('adLeft').textContent = `Осталось ${Math.max(0, Math.ceil((ms - (Date.now() - t0)) / 1000))} с`; };
+    /* при «уменьшить движение» CSS гасит любой transition, и полоса сразу была полной: тогда двигаем её сами раз в 250 мс */
+    if (!reduceMotion) { fill.style.transition = `width ${ms}ms linear`; fill.style.width = '100%'; }
+    const left = () => {
+      $('adLeft').textContent = `Осталось ${Math.max(0, Math.ceil((ms - (Date.now() - t0)) / 1000))} с`;
+      if (reduceMotion) fill.style.width = Math.min(100, (Date.now() - t0) / ms * 100) + '%';
+    };
     left();
     adTick = setInterval(left, 250);
     adTimer = setTimeout(() => { const fn = adDone; stopAd(); if (fn) fn(); }, ms);
