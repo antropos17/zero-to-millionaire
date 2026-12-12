@@ -464,6 +464,11 @@ img, svg { display: block; }
 .reel.hit-good { box-shadow: 0 0 0 3px var(--green), 0 0 14px 3px rgba(23, 168, 101, 0.8); }
 .reel.hit-bad { box-shadow: 0 0 0 3px var(--red), 0 0 14px 3px rgba(240, 80, 60, 0.8); }
 .reel.hit-fork { box-shadow: 0 0 0 3px #fff, 0 0 14px 3px rgba(255, 255, 255, 0.9); }
+/* свечение выигравшего барабана уходит под соседей с обеих сторон одинаково и не красит клетку множителя */
+.reels { isolation: isolate; }
+.reel { z-index: 1; }
+.reel.hit-good, .reel.hit-bad, .reel.hit-fork { z-index: 0; }
+.mult { position: relative; z-index: 1; }
 .reel.hit-good img, .reel.hit-bad img, .reel.hit-fork img { animation: sympop 0.45s cubic-bezier(0.3, 1.5, 0.5, 1); }
 @keyframes sympop { 45% { transform: scale(1.22); } }
 .strip { display: flex; flex-direction: column; will-change: transform; }
