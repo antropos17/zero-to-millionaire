@@ -1200,7 +1200,7 @@
       const lv = C.level(S, k);
       const xp = !C.LEVELED.includes(k) ? '' : lv === 3 ? ' Уровень 3 из 3.' : ` Уровень ${lv} из 3, опыт ${S.xp[k]} из ${C.XP_LEVELS[lv]}.`;
       if (k === 'wild') return S.deck.wild ? `<li><img src="${icon(k)}" alt=""><div class="o-head">${NAMES[k]}<span>на барабане ${pf.format(o[k].p * 100)}%</span></div><div class="o-desc">${descFor(k, four)}. Его пары и тройки уже учтены в шансах других символов.</div></li>` : '';
-      return `<li class="${k === S.focus ? 'on' : ''}"><img src="${icon(k)}" alt=""><div class="o-head">${NAMES[k]}${k === S.focus ? ' (в фокусе)' : ''}<span>пара ${pf.format(o[k].pair * 100)}%, тройка ${pf2.format(o[k].triple * 100)}%${four ? ', каре ' + pf2.format(o[k].quad * 100) + '%' : ''}</span></div><div class="o-desc">${descFor(k, four)}.${xp}</div></li>`;
+      return `<li class="${k === S.focus ? 'on' : ''}"><img src="${icon(k)}" alt=""><div class="o-head">${NAMES[k]}${k === S.focus ? ' (в фокусе)' : ''}<span>пара\u00a0${pf.format(o[k].pair * 100)}%, тройка\u00a0${pf2.format(o[k].triple * 100)}%${four ? ', каре\u00a0' + pf2.format(o[k].quad * 100) + '%' : ''}</span></div><div class="o-desc">${descFor(k, four)}.${xp}</div></li>`;
     }).join('');
     const fxText = (fx) => [fx.salaries ? `${num(fx.salaries)} ${plural(fx.salaries, 'зарплата', 'зарплаты', 'зарплат')}` : '', fx.months ? `пассив за ${monthsTxt(fx.months)}` : '', fx.skill ? `навык +${fx.skill}` : '', fx.health ? `здоровье +${fx.health}` : '', fx.network ? `связи +${fx.network}` : ''].filter(Boolean).join(', ');
     $('sets').innerHTML = C.SETS.map((t) =>
