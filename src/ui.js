@@ -1468,6 +1468,7 @@
     chargeOpen = false; wantCharge = false;
     $('chargeLay').hidden = true;
     /* опыт и цели начисляются один раз, в момент конца жизни */
+    const firstShow = !S.paid;
     if (!S.paid) {
       const fresh = C.goalsMet(S).filter((id) => !M.goals.includes(id));
       S.paid = { pts: C.lifePoints(S) + fresh.length, goals: fresh, record: S.wonAt != null && (M.best == null || S.wonAt < M.best), prev: M.best };
@@ -1491,8 +1492,7 @@
     const story = `<div class="chron" data-ep="${M.look.epitaph}"><blockquote class="epitaph">${esc(ch.epitaph)}</blockquote>`
       + (ch.lines.length ? `<ol class="story">${ch.lines.map((l) => `<li class="${l.tone}"><b>${years(l.age)}</b><span>${esc(l.text)}</span></li>`).join('')}</ol>` : '') + '</div>';
     if (won) {
-      sfx.big();
-      confetti(70, true);
+      if (firstShow) { sfx.big(); confetti(70, true); }
       openModal(Object.assign({
         art: ['coin', 'coin', 'coin'],
         title: `Миллион в ${years(at(S.wonAt))}`,
