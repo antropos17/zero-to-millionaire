@@ -2108,7 +2108,7 @@
   document.addEventListener('keydown', (e) => {
     if (e.code !== 'Space' || e.repeat) return;
     const tag = e.target.tagName;
-    if (tag === 'BUTTON' || tag === 'INPUT' || tag === 'A') return;
+    if (tag === 'BUTTON' || tag === 'INPUT' || tag === 'A' || tag === 'SUMMARY') return;
     e.preventDefault();
     manualSpin();
   });
