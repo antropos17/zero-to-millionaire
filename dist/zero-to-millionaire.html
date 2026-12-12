@@ -865,6 +865,8 @@ img, svg { display: block; }
   .forecast { display: none; }
   /* сцена на 11px ниже, чтобы выросшие «Крутить», «Авто» и «×1» не отняли место у вкладок */
   .scene-wrap { height: 89px; }
+  /* в низкой сцене видно только y 75–180 из 180: метка «долг» над головой (y ~70–83) уходит за верх и под кнопки, поэтому она под ногами героя */
+  #charTag { transform: translate(0, 106px); }
   .recap { top: 4px; left: 46px; right: 140px; transform: none; width: auto; max-width: none; padding: 3px 8px; font-size: 11px; animation: none; }
   .recap span { -webkit-line-clamp: 2; }
   .titlebar { padding: 4px 12px; }
