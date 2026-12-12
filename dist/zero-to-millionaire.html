@@ -4445,6 +4445,8 @@ const Toon = (() => {
     moneyRaf = requestAnimationFrame(step);
   }
   function pulse(node, cls) { node.classList.remove(cls); void node.offsetWidth; node.classList.add(cls); }
+  /* подскок готовой звезды разовый: пока открыта развилка, звезда не ready, и без этого подскок повторялся после каждой развилки */
+  $('chargeBtn').addEventListener('animationend', (e) => { if (e.animationName === 'starpop') e.currentTarget.classList.remove('fresh'); });
 
   /* ---------- Звук: выключен, пока игрок сам не включит ---------- */
   /* Каждый звук — записанный дубль earshot (SOUND_DATA: mp3 в base64, вклеивает сборка из assets/sounds, выбор в tools/sfx.json).
