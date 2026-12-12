@@ -1437,6 +1437,8 @@
   function maybeMillion() {
     if (menuOpen || storeOpen || S.status !== 'playing' || S.wonAt == null || S.asked) return false;
     S.asked = true;
+    /* «Свой месяц» мог открыться в полсекунды до этого окна: закрываем его, как в конце жизни, чтобы миллион не встал под выбор символа */
+    if (chargeOpen) { chargeOpen = false; wantCharge = false; $('chargeLay').hidden = true; }
     save();
     const at = C.START_AGE + Math.floor(S.wonAt / C.YEAR);
     sfx.big();
