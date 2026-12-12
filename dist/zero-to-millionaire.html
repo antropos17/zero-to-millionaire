@@ -4824,6 +4824,16 @@ const Toon = (() => {
   /* Заглушка рекламы с таймером: когда он дойдёт до конца, срабатывает обещанный бонус. Уйти можно в любой момент. */
   const AD_MS = 5000;
   let adTimer = null, adTick = null, adDone = null;
+  /* Вкладку свернули прямо во время ролика: время отсутствия ждёт конца ролика, окно «Пока тебя не было» не встаёт под рекламу */
+  let adGone = 0;
+  function afterAd() {
+    const g = adGone; adGone = 0;
+    if (!g) return false;
+    if (menuOpen || storeOpen || autoOpen) { if (entered) away += g; return false; }
+    if (modalOpen || forkOpen || chargeOpen || traitOpen || scOpen || !catchUp(g)) return false;
+    clearTimeout(timer);
+    return true;
+  }
   function stopAd() {
     clearTimeout(adTimer); clearInterval(adTick);
     adOpen = false; adDone = null;
@@ -4832,7 +4842,7 @@ const Toon = (() => {
   function openAd(onDone) {
     if (adOpen) return;
     const ms = window.z2m && window.z2m.adMs != null ? window.z2m.adMs : AD_MS;
-    adOpen = true; adDone = onDone;
+    adOpen = true; adDone = onDone; adGone = 0;
     clearTimeout(timer);
     $('adIcon').src = ICON.star;
     const fill = $('adFill'), t0 = Date.now();
@@ -4843,14 +4853,14 @@ const Toon = (() => {
     const left = () => { $('adLeft').textContent = `Осталось ${Math.max(0, Math.ceil((ms - (Date.now() - t0)) / 1000))} с`; };
     left();
     adTick = setInterval(left, 250);
-    adTimer = setTimeout(() => { const fn = adDone; stopAd(); if (fn) fn(); }, ms);
+    adTimer = setTimeout(() => { const fn = adDone; stopAd(); if (fn) fn(); afterAd(); }, ms);
     $('adBox').focus();
   }
   function closeAd() {
     if (!adOpen) return;
     stopAd();
     openedAt = Date.now();
-    if (forkOpen) $('forkBox').focus(); else if (traitOpen) $('traitBox').focus(); else if (scOpen) $('scBox').focus(); else if (modalOpen) $('modalBox').focus(); else schedule();
+    if (forkOpen) $('forkBox').focus(); else if (traitOpen) $('traitBox').focus(); else if (scOpen) $('scBox').focus(); else if (modalOpen) $('modalBox').focus(); else if (!afterAd()) schedule();
   }
   /* Купленное «Без рекламы» отдаёт тот же бонус сразу, без ролика: суммы и ограничения не меняются */
   function ownsNoAds() { return C.noAds(M.owned); }
@@ -6208,7 +6218,8 @@ const Toon = (() => {
     } else {
       const gone = hiddenAt ? Date.now() - hiddenAt : 0;
       hiddenAt = null;
-      if (menuOpen || storeOpen || autoOpen) { if (entered) away += gone; }
+      if (adOpen) adGone += gone;
+      else if (menuOpen || storeOpen || autoOpen) { if (entered) away += gone; }
       else if (!modalOpen && !forkOpen && !chargeOpen && !traitOpen && !scOpen && !catchUp(gone)) schedule();
     }
   });
