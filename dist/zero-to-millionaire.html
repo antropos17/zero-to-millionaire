@@ -4071,7 +4071,7 @@ const Toon = (() => {
     if (o.say) {
       burst(r, { n: 18, len: 46, width: 16, pad: 10, delay: d, life: 0.6 });
       /* окно в этот момент ещё съезжает своим появлением (modalin), поэтому надпись с запасом выше */
-      word(r.left + r.width / 2, r.top - 46, o.say, { size: o.size || 34, delay: d, life: 1.6 });
+      word(r.left + r.width / 2, Math.max((o.size || 34) + 6, r.top - 46), o.say, { size: o.size || 34, delay: d, life: 1.6 });
     }
   }
   /* Уход сплющиванием в черту; done зовётся в конце (отменённая анимация его не зовёт) */
