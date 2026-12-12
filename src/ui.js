@@ -2102,6 +2102,8 @@
     const ro = new ResizeObserver(() => fitLabels());
     ro.observe(document.querySelector('.chips'));
     ro.observe(document.querySelector('.focus'));
+    /* четвёртый барабан или множитель расширяют #reels: ряд кнопок сжимается, подписи надо подогнать заново */
+    ro.observe(document.querySelector('#reels'));
   }
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(fitLabels);
 
