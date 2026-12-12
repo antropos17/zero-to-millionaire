@@ -927,8 +927,10 @@ img, svg { display: block; }
 }
 
 /* ---------- Магазин: окно поверх игры и меню ---------- */
-.store-lay { z-index: 60; }
-.pay-lay { z-index: 61; }
+/* меню, авто, магазин и оплата выше слоя эффектов (.fly и .toon, z 60): иначе монеты и конфетти недоигранного вращения летят поверх открытого окна */
+#menuLay, #autoLay { z-index: 62; }
+.store-lay { z-index: 63; }
+.pay-lay { z-index: 64; }
 .modal.store { width: min(460px, 100%); gap: 10px; }
 .store-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .store-head .btn-small { min-height: 48px; padding: 6px 14px; font-size: 15px; flex: none; }
