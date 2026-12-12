@@ -5698,6 +5698,8 @@ const Toon = (() => {
     const before = S.money;
     let done = 0;
     while (done < n && S.status === 'playing') { C.spin(S, Math.random, { auto: true }); done++; }
+    /* подсветка барабанов и строка итога остались от месяца до ухода: под окном «Пока тебя не было» они путают */
+    clearHits(); setMsg(`Пока тебя не было: ${monthsTxt(done)}`, null, 'plain');
     render();
     save();
     if (S.status !== 'playing') { endLife(); return true; }
