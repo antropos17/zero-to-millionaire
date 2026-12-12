@@ -1373,10 +1373,9 @@
     TABS.forEach((t) => { const b = $('tab-' + t); if (!b.hidden) tabTop[t] = b.scrollTop; });
     M.tab = name;
     TABS.forEach((t) => {
-      $('tab-' + t).hidden = t !== name;
+      $('tab-' + t).hidden = t !== name; if (t === name) $('tab-' + t).scrollTop = tabTop[t] || 0;
       $('tabBtn-' + t).setAttribute('aria-selected', String(t === name));
     });
-    $('tab-' + name).scrollTop = tabTop[name] || 0;
     if (name === 'shop') document.querySelectorAll('#shop li h3').forEach(fitTitle);
   }
 
