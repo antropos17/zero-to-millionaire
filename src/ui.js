@@ -708,7 +708,8 @@
 
   /* ---------- Развилки ---------- */
   function openFork() {
-    if (menuOpen || storeOpen) return;
+    /* развилка, миллион и конец жизни открываются с задержкой после вращения; если за это время открыли «Авто», окно встало бы под ним. Его закрытие откроет их само */
+    if (menuOpen || storeOpen || autoOpen) return;
     hideRecap();
     const f = C.fork(S);
     if (!f) { schedule(); return; }
@@ -1435,7 +1436,7 @@
 
   /* Первый миллион: жизнь продолжается, выбор за игроком */
   function maybeMillion() {
-    if (menuOpen || storeOpen || S.status !== 'playing' || S.wonAt == null || S.asked) return false;
+    if (menuOpen || storeOpen || autoOpen || S.status !== 'playing' || S.wonAt == null || S.asked) return false;
     S.asked = true;
     save();
     const at = C.START_AGE + Math.floor(S.wonAt / C.YEAR);
@@ -1460,7 +1461,7 @@
   }
 
   function endLife() {
-    if (menuOpen || storeOpen) return;
+    if (menuOpen || storeOpen || autoOpen) return;
     clearTimeout(timer);
     forkOpen = false;
     $('forkLay').hidden = true;
@@ -1783,6 +1784,8 @@
     const gone = away;
     away = 0;
     if (menuOpen) return;
+    if (S.status !== 'playing') { endLife(); return; }
+    if (maybeMillion()) return;
     if (openStart()) return; if (S.fork) openFork(); else if (!catchUp(gone)) schedule();
   }
   function setAuto(patch) {
