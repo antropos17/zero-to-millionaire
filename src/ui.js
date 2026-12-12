@@ -1374,7 +1374,8 @@
       $('tab-' + t).hidden = t !== name;
       $('tabBtn-' + t).setAttribute('aria-selected', String(t === name));
     });
-    if (name === 'shop') document.querySelectorAll('#shop li h3').forEach(fitTitle);
+    /* названия меряются только на видимой вкладке, поэтому подгоняем строки той, что открыли (Покупки, Колода, Наследие) */
+    $('tab-' + name).querySelectorAll('ul.shop li h3').forEach(fitTitle);
   }
 
   /* ---------- Окна ---------- */
@@ -2074,7 +2075,7 @@
     steps(tabs, ['tight'], () => over(tabs));
     fitSkill();
     fitJob();
-    document.querySelectorAll('#shop li h3').forEach(fitTitle);
+    document.querySelectorAll('ul.shop li h3').forEach(fitTitle);
   }
   /* крупный шрифт, должность не влезла в шапку: мельче название игры, затем оно только для чтения с экрана (CSS: .titlebar.tight/.tighter).
      Меряем по всем должностям, чтобы шапка не менялась при повышении; при обычном шрифте шапка как была. Не влезла и так — полное имя в подсказке */
