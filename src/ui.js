@@ -1521,6 +1521,7 @@
     clearHits();
     shownMoney = S.money;
     setMsg(`Жизнь ${S.life}. Снова 18 лет` + (S.money ? ` и ${money(S.money)} от семьи.` : ' и ноль на счету.'), null, 'plain');
+    $('tab-shop').scrollTop = 0;
     showTab('shop');
     render();
     save();
@@ -1713,6 +1714,7 @@
     clearHits();
     shownMoney = 0; away = 0;
     setMsg('Новая игра. Тебе 18 лет и ноль на счету.', null, 'plain');
+    $('tab-shop').scrollTop = 0;
     showTab('shop');
     render(); save(); if (!openStart()) schedule(600);
   }
