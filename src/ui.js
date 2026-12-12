@@ -1043,7 +1043,7 @@
       setRow(shopRows.job, {
         title: nj.name,
         desc: `Зарплата ${money(C.baseSalary(s))} → ${money(after)}`,
-        verb: ready ? 'Повыситься' : 'Навык', price: ready ? 'бесплатно' : `${s.skill} из ${need}`,
+        verb: ready ? 'Повыситься' : 'Навык', price: ready ? 'бесплатно' : `${s.skill}\u00a0из\u00a0${need}`, /* неразрывно: «1093 из» / «1584» в две строки делало кнопку на 14px выше (≤379px) */
         enabled: open && ready, progress: (s.skill - from) / (need - from), hint: 'растёт от Учёбы',
       });
     } else setRow(shopRows.job, { title: 'Вершина карьеры', desc: 'Выше только свой единорог, а он у тебя уже есть.', verb: 'Потолок', price: 'карьеры', done: true, progress: 1 });

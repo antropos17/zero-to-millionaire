@@ -204,7 +204,7 @@ const ok = (name, cond, extra) => { console.log((cond ? 'PASS ' : 'FAIL ') + nam
     Object.assign(s, { job: keep.job, skill: keep.skill, network: keep.network }); s.up.ref = keep.ref; window.z2m.refresh();
     return r;
   });
-  ok('с Рекомендациями порог должности в строке и в счётчике навыка — из Core.jobNeed', jr.need < jr.base && jr.btn.includes(`0 из ${jr.need}`) && jr.st === `0/${jr.need}`, JSON.stringify(jr));
+  ok('с Рекомендациями порог должности в строке и в счётчике навыка — из Core.jobNeed', jr.need < jr.base && jr.btn.includes(`0\u00a0из\u00a0${jr.need}`) && jr.st === `0/${jr.need}`, JSON.stringify(jr));
   const groups = await p.evaluate(() => Array.from(document.querySelectorAll('#shop > h3.sub')).map((h) => h.querySelector('.sec-t').textContent + ':' + Array.from(h.nextElementSibling.querySelectorAll('li')).map((li) => li.dataset.kind || li.id).join(',')).join(' | '));
   ok('покупки разложены по сферам жизни в нужном порядке', groups === 'Бонусы · 0 из 8:boost,ad-star,ad-sale | Бизнес:job,biz | Здоровье:gym,up-sick | Связи:netNote,up-club,up-ref | Жильё:home | Капитал:asset,up-insure,up-mint | Траты:spend-fund,spend-park,spend-tower,spend-yacht,spend-space | Слот:reel,up-mult,up-star,up-coach', groups);
   /* Клуб: каждый уровень кнопкой списывает цену из Core и даёт CLUB_NET связей; после четвёртого строка «Куплено» */
@@ -226,7 +226,7 @@ const ok = (name, cond, extra) => { console.log((cond ? 'PASS ' : 'FAIL ') + nam
   const refWill = await p.textContent('li[data-kind="up-ref"] p');
   await btn('up-ref').click();
   const rr = await p.evaluate(() => ({ need: Core.jobNeed(window.z2m.state()), s: window.z2m.state() }));
-  ok('«Рекомендации»: покупка снижает порог в строке должности, в строке видно «было» и «стало»', rr.s.up.ref === 1 && rr.s.money === 0 && rr.need < refBase && jobBefore.includes(`0 из ${refBase}`) && (await btn('job').textContent()).includes(`0 из ${rr.need}`) && refWill.includes(`${rr.need} вместо ${refBase}`) && (await p.textContent('li[data-kind="up-ref"] p')).includes(`${rr.need} вместо ${refBase}`) && await btn('up-ref').isDisabled() && /Куплено/.test(await p.textContent('li[data-kind="up-ref"]')), JSON.stringify({ jobBefore, refWill, need: rr.need }));
+  ok('«Рекомендации»: покупка снижает порог в строке должности, в строке видно «было» и «стало»', rr.s.up.ref === 1 && rr.s.money === 0 && rr.need < refBase && jobBefore.includes(`0\u00a0из\u00a0${refBase}`) && (await btn('job').textContent()).includes(`0\u00a0из\u00a0${rr.need}`) && refWill.includes(`${rr.need} вместо ${refBase}`) && (await p.textContent('li[data-kind="up-ref"] p')).includes(`${rr.need} вместо ${refBase}`) && await btn('up-ref').isDisabled() && /Куплено/.test(await p.textContent('li[data-kind="up-ref"]')), JSON.stringify({ jobBefore, refWill, need: rr.need }));
   await p.evaluate((k) => { const s = window.z2m.state(); Object.assign(s, k); s.up.club = 0; s.up.ref = 0; window.z2m.refresh(); }, keepNet);
   /* Своё дело: каждая из четырёх ступеней кнопкой; в строке имена ступеней и доходы из Core.bizIncome; без денег кнопка выключена */
   const keepBiz = await p.evaluate(() => { const s = window.z2m.state(); return { network: s.network, money: s.money, job: s.job, biz: s.biz }; });
