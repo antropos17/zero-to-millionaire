@@ -826,6 +826,8 @@ img, svg { display: block; }
   .stage { grid-area: stage; display: flex; flex-direction: column; min-height: 0; margin-bottom: max(8px, var(--sa-b)); }
   .scene-wrap { flex: 1 1 auto; height: auto; min-height: 64px; }
   .titlebar, .hud { flex: none; }
+  /* боком колонка узкая: фишки в два ряда, чтобы суммы и подписи не резались многоточием */
+  .chips { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .desk { grid-area: desk; min-height: 0; }
   .slot { grid-area: slot; margin: 0 calc(-8px - var(--sa-r)) 0 0; padding-right: calc(12px + var(--sa-r)); border-left: var(--line); }
   /* развилка и окна выбора боком: варианты в ряд, так отказ виден сразу, без прокрутки */
