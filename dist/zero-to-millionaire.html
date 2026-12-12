@@ -1121,6 +1121,12 @@ html[data-theme="dusk"] .screen { background: radial-gradient(circle at 50% 18%,
 .auto-list li:first-child { grid-column: 1 / -1; }
 .modal.auto .auto-off { opacity: 0.55; }
 @media (max-width: 379px) { .auto-list { grid-template-columns: 1fr; } }
+/* Низкий экран (телефон боком): над списком правил остаётся ~0 px, поэтому прокручивается всё окно, а «Готово» прилипает к верху */
+@media (max-height: 480px) {
+  #autoBox { overflow-y: auto; grid-template-rows: none; }
+  #autoBox .auto-list { overflow: visible; }
+  #autoBox .store-head { position: sticky; top: -14px; z-index: 1; background: var(--paper); padding: 20px 0 6px; margin-top: -20px; }
+}
 
 </style>
 </head>
