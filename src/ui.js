@@ -1352,8 +1352,13 @@
     /* в конце жизни входа в магазин нет: кнопка прячется без сдвига соседей */
     $('storeBtn').style.visibility = s.status === 'playing' ? '' : 'hidden';
     $('storeBtn').disabled = s.status !== 'playing';
-    document.querySelector('.slot').classList.toggle('four', s.reels4);
-    document.querySelector('.slot').classList.toggle('has-mult', s.up.mult > 0);
+    /* сброс жизни или загрузка: барабаны встают сразу, без 1,6-секундного схлопывания или раскрытия; плавно только после покупки */
+    const slotEl = document.querySelector('.slot');
+    const snap = prev === 'first' || (slotEl.classList.contains('four') && !s.reels4) || (slotEl.classList.contains('has-mult') && !(s.up.mult > 0));
+    if (snap) slotEl.classList.add('snap');
+    slotEl.classList.toggle('four', s.reels4);
+    slotEl.classList.toggle('has-mult', s.up.mult > 0);
+    if (snap) { void slotEl.offsetWidth; slotEl.classList.remove('snap'); }
 
     renderAutoBar();
     /* спин мог закончиться уже под открытым меню: сводка в нём не должна отставать */
