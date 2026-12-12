@@ -558,6 +558,11 @@ img, svg { display: block; }
 /* в длинном окне прокручивается только текст: кнопки всегда на виду */
 #modalBox { overflow: hidden; grid-template-rows: auto auto minmax(0, 1fr) auto auto; }
 #modalBox #modalBody { overflow-y: auto; min-height: 0; align-content: start; }
+/* без картинок и/или без второй кнопки их ряды не нужны: иначе сетка оставляет лишний зазор 12px сверху или снизу */
+#modalBox.no-art #modalArt { display: none; }
+#modalBox.no-art { grid-template-rows: auto minmax(0, 1fr) auto auto; }
+#modalBox.no-alt { grid-template-rows: auto auto minmax(0, 1fr) auto; }
+#modalBox.no-art.no-alt { grid-template-rows: auto minmax(0, 1fr) auto; }
 #sets .o-syms { display: inline-flex; gap: 2px; vertical-align: -4px; margin-right: 6px; }
 #sets .o-syms img { width: 18px; height: 18px; grid-row: auto; }
 .link-btn:disabled { color: var(--muted); text-decoration: none; cursor: default; }
