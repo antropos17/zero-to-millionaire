@@ -293,8 +293,10 @@
     $('fx').appendChild(d);
     setTimeout(() => d.remove(), reduceMotion ? 1100 : 1350);
   }
+  /* месяц, которым жизнь кончилась без миллиона, ничего не празднует (как toonLevel и звуки): монеты и конфетти легли бы поверх окна итогов */
+  const quietLoss = () => S.status !== 'playing' && S.wonAt == null;
   function coinFly(n) {
-    if (reduceMotion) return;
+    if (reduceMotion || quietLoss()) return;
     const a = $('reels').getBoundingClientRect(), b = $('money').getBoundingClientRect();
     const tx = b.left + Math.min(b.width, 120) / 2, ty = b.top + b.height / 2;
     for (let i = 0; i < n; i++) {
@@ -313,7 +315,7 @@
     }
   }
   function confetti(count, big) {
-    if (reduceMotion) return;
+    if (reduceMotion || quietLoss()) return;
     const r = $('sceneWrap').getBoundingClientRect();
     const cols = ['#FFD23F', '#F0503C', '#17A865', '#4D7BF3', '#FFFFFF', '#FF9FC2'];
     for (let i = 0; i < count; i++) {
@@ -359,7 +361,9 @@
     };
     moneyRaf = requestAnimationFrame(step);
   }
-  function pulse(node, cls) { node.classList.remove(cls); void node.offsetWidth; node.classList.add(cls); }
+  /* bump и hurt у суммы — одна пара: оставшийся hurt (он ниже в style.css) глушил бы каждый следующий bump */
+  const PULSE_PAIR = { bump: 'hurt', hurt: 'bump' };
+  function pulse(node, cls) { node.classList.remove(cls, PULSE_PAIR[cls] || cls); void node.offsetWidth; node.classList.add(cls); }
 
   /* ---------- Звук: выключен, пока игрок сам не включит ---------- */
   /* Каждый звук — записанный дубль earshot (SOUND_DATA: mp3 в base64, вклеивает сборка из assets/sounds, выбор в tools/sfx.json).
