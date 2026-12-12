@@ -1395,6 +1395,8 @@
     modalAlt = o.altAction || null; altKeeps = !!o.altKeeps;
     $('modalAlt').hidden = !o.alt;
     $('modalAlt').textContent = o.alt || '';
+    /* меню и «Авто» лежат выше слоя эффектов (z 62): окно, открытое из них (например «Как играть»), поднимается над ними, иначе оно невидимо и запирает меню */
+    $('overlay').classList.toggle('over-menu', menuOpen || autoOpen);
     $('overlay').hidden = false;
     openedAt = Date.now();
     $('modalBox').focus();
