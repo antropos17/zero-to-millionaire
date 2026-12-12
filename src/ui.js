@@ -191,8 +191,9 @@
     <g id="spendNear"></g>
     <g id="tree"></g>
     <g id="vehicle"></g>
-    <g id="coins"></g>
     <g id="kin"></g>
+    <!-- стопки монет стоят ниже ног супруга и взрослого ребёнка (y 160–163 против 156–158), значит ближе: рисуем их поверх заднего ряда семьи, но под героем -->
+    <g id="coins"></g>
     <g id="char" transform="translate(329 161) scale(0.88)"><ellipse cx="0" cy="1" rx="15" ry="3.400" fill="#1B1F4B" opacity=".18"/><g id="charBody" class="body"></g><g id="charTag"></g></g>
     <g id="kinFront"></g>
     <g id="weather"></g>`;
