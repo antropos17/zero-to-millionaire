@@ -4363,6 +4363,12 @@ const Toon = (() => {
     if (e.target === el('charBody') && (e.animationName === 'jump' || e.animationName === 'shake')) el('char').classList.remove('jump', 'shake');
   });
   ['home', 'vehicle'].forEach((id) => el(id).addEventListener('animationend', (e) => { if (e.animationName === 'homepop') el(id).classList.remove('pop'); }));
+  /* Блик на кнопке и вспышка строки — разовые: снимаем класс по окончании, иначе вкладка, выйдя из hidden, проигрывает их заново */
+  document.addEventListener('animationend', (e) => {
+    const t = e.target;
+    if (e.animationName === 'shine' && t.classList.contains('btn-buy')) t.classList.remove('ready');
+    else if (e.animationName === 'flash' && t.tagName === 'LI') t.classList.remove('flash');
+  });
 
   /* ---------- Эффекты поверх интерфейса ---------- */
   const fly = $('fly');
