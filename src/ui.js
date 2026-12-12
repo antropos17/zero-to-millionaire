@@ -1700,6 +1700,7 @@
 
   function resetAll() {
     clearTimeout(timer);
+    hideRecap();
     anims.slice().forEach((a) => a.cancel());
     anims = []; phase = 'idle'; pending = null; pendingCharged = null; wantCharge = false; chargeOpen = false; traitOpen = false; scOpen = false;
     $('chargeLay').hidden = true; $('traitLay').hidden = true; $('scLay').hidden = true; stopAd(); forkOpen = false; $('forkLay').hidden = true;
