@@ -1513,6 +1513,15 @@
     }
   }
 
+  /* Новая жизнь и новая игра рисуются с чистого листа: полосы «Деньги», «Жизнь» и здоровье встают сразу, а не отъезжают за 0,5 с со 100% к нулю,
+     и стартовый дом не «пружинит», как купленный (drawScene видит первый кадр) */
+  function renderFresh() {
+    const bars = [$('moneyFill'), $('lifeFill'), $('hpFill')];
+    bars.forEach((b) => { b.style.transition = 'none'; });
+    render('first');
+    void bars[0].offsetWidth;
+    bars.forEach((b) => { b.style.transition = ''; });
+  }
   function newLife() {
     if (S.status === 'playing') return;
     S = C.newState(M.perks, S.life + 1, null, C.ownedScenarios(M.owned));
@@ -1522,7 +1531,7 @@
     shownMoney = S.money;
     setMsg(`Жизнь ${S.life}. Снова 18 лет` + (S.money ? ` и ${money(S.money)} от семьи.` : ' и ноль на счету.'), null, 'plain');
     showTab('shop');
-    render();
+    renderFresh();
     save();
     if (!openStart()) schedule(600);
   }
@@ -1714,7 +1723,7 @@
     shownMoney = 0; away = 0;
     setMsg('Новая игра. Тебе 18 лет и ноль на счету.', null, 'plain');
     showTab('shop');
-    render(); save(); if (!openStart()) schedule(600);
+    renderFresh(); save(); if (!openStart()) schedule(600);
   }
   /* Кнопка с подтверждением: первое нажатие спрашивает, второе в течение четырёх секунд делает */
   function twoStep(btn, idle, ask, run) {
