@@ -731,6 +731,8 @@ img, svg { display: block; }
 }
 @keyframes modalin { from { transform: translateY(26px) scale(0.94); opacity: 0; } }
 .modal:focus { outline: none; box-shadow: 0 6px 0 var(--navy); }
+/* прокрутка окна не перетекает на страницу под затемнением (десктоп и низкий телефон, где страница прокручивается) */
+.modal, #modalBox #modalBody { overscroll-behavior: contain; }
 .modal-art { display: flex; gap: 6px; }
 .modal-art img { width: 46px; height: 46px; }
 .modal h2 { font-family: var(--display); font-weight: 700; font-size: 22px; line-height: 1.12; }
