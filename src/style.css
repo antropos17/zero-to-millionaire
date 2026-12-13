@@ -1046,5 +1046,5 @@ html[data-theme="dusk"] .screen { background: radial-gradient(circle at 50% 18%,
 .auto-list { display: grid; grid-template-columns: 1fr 1fr; gap: 2px 8px; }
 .auto-list .auto-sw { width: 100%; }
 .auto-list li:first-child { grid-column: 1 / -1; }
-.modal.auto .auto-off { opacity: 0.55; }
+.modal.auto .auto-off { opacity: 0.8; } /* правила нажимаются и при выключенных автопокупках: при 0.55 подписи 2,2:1 */
 @media (max-width: 379px) { .auto-list { grid-template-columns: 1fr; } }
