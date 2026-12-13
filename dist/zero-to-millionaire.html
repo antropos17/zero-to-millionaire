@@ -516,7 +516,8 @@ img, svg { display: block; }
 .ctrl .btn-small { min-height: 34px; position: relative; }
 .ctrl .btn-small::before { content: ''; position: absolute; inset: -7px 0 -12px; }
 .ctrl .btn-spin { position: relative; }
-.ctrl .btn-spin::before { content: ''; position: absolute; inset: -6px 0 -5px; }
+/* вниз на всю тень кнопки (4px) и поверх зон «Авто» и «×1»: их зона заходит в промежуток, и нажатие по нижней кромке «Крутить» переключало «Авто» */
+.ctrl .btn-spin::before { content: ''; position: absolute; inset: -6px 0 -7px; z-index: 1; }
 #autoBtn[aria-pressed="true"] { background: var(--navy); color: #fff; }
 /* «Крутить», «Авто: выкл» и «×1» не влезли рядом с барабанами (320px, крупный шрифт): сначала меньше поля, промежутки
    и шрифт «Авто» и «×1», потом и шрифт «Крутить»; размеры барабанов и высоты кнопок те же. Классы ставит fitLabels */
