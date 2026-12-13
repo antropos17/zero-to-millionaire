@@ -946,6 +946,9 @@ img, svg { display: block; }
 .store-shelf .btn-buy:disabled { background: var(--paper-2); }
 .store-note { font-size: 13px; min-height: 1.35em; text-align: center; }
 .modal .store-restore { justify-self: center; font-size: 14px; padding: 4px 10px; }
+/* окно оплаты открывается только над магазином: затемнение одно, у оплаты, иначе два слоя по 0,72 дают почти чёрный экран. Без своего fade, иначе фон на миг светлеет */
+body:has(#payLay:not([hidden])) #storeLay { background: transparent; }
+#storeLay:not([hidden]) ~ #payLay { animation: none; }
 .menu-thanks { font-size: 13px; font-weight: 800; color: var(--yellow); }
 .menu-thanks[hidden] { display: none; }
 
