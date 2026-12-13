@@ -805,7 +805,7 @@
     save();
     if (S.status !== 'playing') { setTimeout(endLife, reduceMotion ? 0 : 500); return; }
     if (res.million) { setTimeout(maybeMillion, reduceMotion ? 0 : 500); return; }
-    if (wantCharge && C.canCharge(S)) { openCharge(); return; }
+    if (wantCharge && C.canCharge(S)) { openCharge(); keepDim(); return; }
     schedule(300);
   }
 
@@ -1406,7 +1406,11 @@
     if (alt === true && altKeeps) { if (fn) fn(); return; }
     hideModal();
     if (fn) fn();
+    keepDim();
   }
+  /* Окно сменило другое в том же кадре (конец жизни → черта, «Как играть» → развилка, магазин → развилка): затемнение уже стояло,
+     поэтому его fade не проигрываем, иначе фон на долю секунды светлеет и темнеет снова. Всплытие самого окна (modalin) остаётся */
+  function keepDim() { document.querySelectorAll('.overlay:not([hidden])').forEach((o) => o.getAnimations().forEach((a) => { if (a.animationName === 'fade') a.finish(); })); }
   /* Начало жизни: сначала выбор старта (если куплены сценарии), потом черта. true — окно открыто */
   function openStart() {
     if (S.scOptions) openSc(); else if (S.traitOptions) openTrait(); else return false;
@@ -1979,7 +1983,8 @@
     if (maybeMillion()) return;
     const gone = away;
     away = 0;
-    if (openStart()) return; if (S.fork) openFork(); else if (!catchUp(gone)) schedule(300);
+    if (!openStart()) { if (S.fork) openFork(); else if (!catchUp(gone)) schedule(300); }
+    keepDim();
   }
   function storeBuy(id) {
     if (payOpen || !C.STORE[id] || M.owned.includes(id)) return;
