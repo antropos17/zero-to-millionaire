@@ -2001,6 +2001,7 @@
     render();
     save();
     renderStore();
+    const g = $('storeShelves').querySelector('[data-group="' + slot + '"] > summary'); if (g) g.focus({ preventScroll: true }); /* кнопка пересоздана: фокус не падает на body */
   }
   function storeRestore() {
     if (payOpen) return;
