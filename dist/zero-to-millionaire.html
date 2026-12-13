@@ -4421,11 +4421,12 @@ const Toon = (() => {
   const toonLevel = () => (Toon.off || document.hidden || lostLife() ? 0 : M.speed >= 8 ? 0 : M.speed >= 4 ? 1 : 2);
   const sceneAt = (x, y) => { const r = $('sceneWrap').getBoundingClientRect(); return { x: r.left + r.width * x, y: r.top + r.height * y }; };
   /* вспышка у барабанов по тому, что выпало: пара, тройка, каре или плохая комбинация; false — не рисовалась */
-  function toonCombo(good, bad) {
+  /* quiet: в этот месяц слева всплывут подписи множителя или уровня, в ту же точку, где стоит надпись: рисуем вспышку без надписи */
+  function toonCombo(good, bad, quiet) {
     const lv = toonLevel();
     if (!lv) return false;
     const n = good.reduce((a, p) => Math.max(a, p.count || 2), 0);
-    Toon.combo($('reels').getBoundingClientRect(), !good.length ? (bad.length ? 'bad' : '') : n >= 4 ? 'quad' : n >= 3 ? 'triple' : 'pair', sceneAt(0.3, 0.3), lv === 1);
+    Toon.combo($('reels').getBoundingClientRect(), !good.length ? (bad.length ? 'bad' : '') : n >= 4 ? 'quad' : n >= 3 ? 'triple' : 'pair', quiet ? null : sceneAt(0.3, 0.3), lv === 1);
     return true;
   }
   let shownMoney = 0, moneyRaf = 0;
@@ -4781,7 +4782,7 @@ const Toon = (() => {
       charAct('jump');
       floatLabel(res.event > 0 ? signed(res.event) : gainText(res.gain) || good[0].text, '');
       if (cash > 0) { coinFly(big ? 9 : 5); setTimeout(() => pulse($('money'), 'bump'), reduceMotion ? 0 : 560); }
-      if (!toonCombo(good, []) && big) confetti(22, false);
+      if (!toonCombo(good, [], res.mult > 1 || res.levelUps.length > 0) && big) confetti(22, false);
     } else if (res.tone === 'fork' && !lostLife()) sfx.fork();
 
     res.levelUps.forEach((u, i) => {
