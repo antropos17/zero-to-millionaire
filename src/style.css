@@ -522,6 +522,7 @@ img, svg { display: block; }
    Зона считается от .shop-act, поэтому не обрезается строкой .under */
 .under .link-btn::before { inset: auto 0 -9px; height: 27px; }
 .under .link-btn[hidden] { display: none; }
+.under .link-btn:focus-visible { outline: 2px solid var(--navy); outline-offset: -2px; box-shadow: none; } /* строка .under обрезает внешнюю обводку */
 .btn-buy { padding: 6px 6px 7px; display: grid; gap: 1px; font-size: 13.5px; position: relative; overflow: hidden; }
 .btn-buy b { font-weight: 900; position: relative; }
 .btn-buy span { font-weight: 800; font-size: 12.5px; position: relative; font-variant-numeric: tabular-nums; }
