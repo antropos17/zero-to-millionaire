@@ -6075,7 +6075,7 @@ const Toon = (() => {
         storeNote(`Куплено: ${C.STORE[id].name}`);
         render(); save();
       } else if (res === 'error') storeNote('Покупка не прошла. Деньги не списаны');
-      if (storeOpen) renderStore();
+      if (storeOpen) { renderStore(); const nb = $('storeShelves').querySelector(`[data-item="${id}"] button:not(:disabled)`); if (nb) nb.focus({ preventScroll: true }); } /* кнопки пересозданы: фокус обратно на строку товара */
     }, () => { storeNote('Покупка не прошла. Деньги не списаны'); });
   }
   /* выбор варианта: применяется сразу, сцена перерисовывается без перезагрузки */
