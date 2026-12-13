@@ -592,6 +592,15 @@ img, svg { display: block; }
   .shop-groups .sub > img { width: 16px; height: 16px; }
 }
 
+/* Телефон боком: шапка сцены узкая (258–385px), и «Zero to Millionaire» (147px) оставлял должности 24–152px, а длинной нужно 131px.
+   Название мельче (9px, как .titlebar.tight), а уже 800px — только для чтения с экрана (как .titlebar.tighter); высота шапки та же */
+@media (orientation: landscape) and (max-height: 480px) and (min-width: 560px) and (max-width: 899px) {
+  .titlebar h1 { font-size: 9px; }
+}
+@media (orientation: landscape) and (max-height: 480px) and (min-width: 560px) and (max-width: 799px) {
+  .titlebar h1 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+}
+
 /* Цели и черта */
 .trait-line { display: grid; grid-template-columns: 34px 1fr; gap: 10px; align-items: center; margin-top: 8px; padding: 9px 11px; background: var(--paper-2); border-radius: 12px; min-height: 56px; }
 .trait-line img { width: 34px; height: 34px; }
