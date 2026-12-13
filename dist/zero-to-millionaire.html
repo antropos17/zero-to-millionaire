@@ -4802,10 +4802,12 @@ const Toon = (() => {
     $('forkIcon').src = ICON.chance;
     $('forkTitle').textContent = f.title;
     $('forkText').textContent = f.text;
+    /* «−$21 000» не рвётся между знаком и суммой, когда подпись переносится (как в money и signed) */
+    const glue = (t) => t.replace(/([−+])\$/g, (m, sg) => sg + '\u2060$');
     [$('forkA'), $('forkB')].forEach((b, i) => {
       const o = f.options[i];
       b.firstElementChild.textContent = o.label;
-      b.lastElementChild.textContent = o.enabled ? o.note : 'Не хватает денег';
+      b.lastElementChild.textContent = o.enabled ? glue(o.note) : 'Не хватает денег';
       b.disabled = !o.enabled;
     });
     const g = $('forkG');
@@ -4813,7 +4815,7 @@ const Toon = (() => {
     if (f.gold) {
       g.children[0].textContent = ownsNoAds() ? 'Золотой: без рекламы' : 'Золотой: за рекламу';
       g.children[1].textContent = f.gold.label;
-      g.children[2].textContent = f.gold.limit ? 'Лимит бонусов на эту жизнь исчерпан' : f.gold.enabled ? f.gold.note : 'Не хватает денег';
+      g.children[2].textContent = f.gold.limit ? 'Лимит бонусов на эту жизнь исчерпан' : f.gold.enabled ? glue(f.gold.note) : 'Не хватает денег';
       g.disabled = !f.gold.enabled;
     }
     $('forkLay').hidden = false;
