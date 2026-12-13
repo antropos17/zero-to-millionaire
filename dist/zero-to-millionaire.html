@@ -3883,6 +3883,8 @@ const Toon = (() => {
   }
   /* delay в секундах: элемент ждёт своей доли такта */
   function add(life, draw, delay) { canvas(); items.push({ t: -(delay || 0), life, draw }); kick(); }
+  /* вкладку скрыли посреди эффекта: кадры стоят, и остаток доигрывал бы при возвращении, поверх окна «Пока тебя не было»; первый кадр после возвращения очистит холст */
+  document.addEventListener('visibilitychange', () => { if (document.hidden) items.length = 0; });
 
   const back = (x, k) => { const a = k == null ? 1.8 : k; return 1 + (a + 1) * Math.pow(x - 1, 3) + a * Math.pow(x - 1, 2); };
   const out = (x) => 1 - Math.pow(1 - x, 3);
