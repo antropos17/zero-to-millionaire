@@ -4883,7 +4883,7 @@ const Toon = (() => {
       floatLabel(res.delta > 0 ? signed(res.delta) : extra || 'Готово', '');
       if (res.delta > 0) { coinFly(7); setTimeout(() => pulse($('money'), 'bump'), reduceMotion ? 0 : 560); }
     } else if (res.tone === 'bad') {
-      if (!lostLife()) sfx.bad(); charAct('shake'); floatLabel(signed(res.delta), 'bad'); pulse($('money'), 'hurt');
+      if (!lostLife()) sfx.bad(); charAct('shake'); floatLabel(res.delta ? signed(res.delta) : extra || res.text, 'bad'); pulse($('money'), 'hurt');
     } else if (extra) floatLabel(extra, 'plain');
     milestone(res.milestone);
     render(prev);
