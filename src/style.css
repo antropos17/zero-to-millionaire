@@ -224,6 +224,7 @@ img, svg { display: block; }
 #scene .glow { transform-origin: 50% 50%; animation: glow 3.5s ease-in-out infinite; }
 @keyframes glow { 50% { transform: scale(1.15); opacity: 0.55; } }
 #scene .smoke { animation: smoke 3.6s ease-out infinite; animation-delay: var(--dl); opacity: 0; }
+.pv .smoke { display: none; } /* превью дома в магазине: без анимации дым был белым кружком на трубе */
 @keyframes smoke { 0% { transform: translate(0, 0) scale(0.5); opacity: 0; } 20% { opacity: 0.8; } 100% { transform: translate(14px, -34px) scale(1.5); opacity: 0; } }
 #scene .snow { animation: fall var(--d) linear infinite; animation-delay: var(--dl); }
 @keyframes fall { from { transform: translate(0, -12px); } to { transform: translate(18px, 195px); } }
