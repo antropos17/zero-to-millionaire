@@ -5571,7 +5571,7 @@ const Toon = (() => {
     const facts = (rows) => '<dl class="facts">' + rows.map(([k, v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join('') + '</dl>';
     const at = (m) => C.START_AGE + Math.floor(m / C.YEAR);
     const common = [['Должность', C.JOBS[S.job].name], ['Жильё', C.HOMES[S.home].name]].concat(S.trait ? [['Черта', C.TRAITS[S.trait].name]] : [], [['На счету', money(S.money)]]);
-    const toPerks = { alt: 'Потратить опыт', altAction: () => { showTab('goals'); save(); } };
+    const toPerks = { alt: 'Потратить опыт', altAction: () => { showTab('goals'); $('tab-goals').scrollTop = 0; save(); } }; /* «Потратить опыт»: наследие и «Начать новую жизнь» вверху вкладки, а не там, где её листали раньше */
     const ch = C.chronicle(S);
     const story = `<div class="chron" data-ep="${M.look.epitaph}"><blockquote class="epitaph">${esc(ch.epitaph)}</blockquote>`
       + (ch.lines.length ? `<ol class="story">${ch.lines.map((l) => `<li class="${l.tone}"><b>${years(l.age)}</b><span>${esc(l.text)}</span></li>`).join('')}</ol>` : '') + '</div>';
