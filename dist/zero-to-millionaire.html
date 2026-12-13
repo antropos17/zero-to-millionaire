@@ -269,6 +269,9 @@ img, svg { display: block; }
 #scene .eyes { transform-origin: 0 -69.6px; animation: blink 4.4s infinite; }
 @keyframes blink { 0%, 93%, 100% { transform: scaleY(1); } 96% { transform: scaleY(0.1); } }
 #char.jump .body { animation: jump 0.55s cubic-bezier(0.3, 0.6, 0.4, 1); }
+/* метка «долг» подпрыгивает вместе с героем, иначе на прыжке голова уходит под неё */
+#char.jump #charTag { animation: tagjump 0.55s cubic-bezier(0.3, 0.6, 0.4, 1); }
+@keyframes tagjump { 0%, 18%, 82%, 100% { translate: 0 0; } 50% { translate: 0 -17px; } }
 @keyframes jump {
   0% { transform: translateY(0) scale(1, 1); }
   18% { transform: translateY(0) scale(1.1, 0.88); }
