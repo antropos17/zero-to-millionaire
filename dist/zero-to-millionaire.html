@@ -5863,6 +5863,7 @@ const Toon = (() => {
     if (!autoOpen) return;
     autoOpen = false;
     $('autoLay').hidden = true;
+    $('autoEdit').focus({ preventScroll: true }); /* фокус обратно на «Настроить», откуда окно открыли */
     save();
     /* время во вкладке-невидимке, пока окно было открыто, засчитывается после закрытия */
     const gone = away;
