@@ -308,6 +308,7 @@ img, svg { display: block; }
 @keyframes shimmer { to { transform: translateX(10px); } }
 #scene.live #sun { transition: transform 1.4s linear; }
 #ground, #hillNear, #hillFar, #scene .foliage { transition: fill 0.9s; }
+#far { transition: color 0.9s; } /* холм дачи (currentColor) меняет цвет вместе с ближним холмом */
 
 /* ---------- Деньги и показатели ---------- */
 /* шапка не раздвигается содержимым: её ширину задаёт экран (container), а длинная сумма уменьшает шрифт сама */
