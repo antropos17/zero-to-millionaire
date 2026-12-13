@@ -227,7 +227,7 @@ const Toon = (() => {
       { translate: '0 0', scale: '1.04 0.97', offset: 0.75 },
       { translate: '0 0', scale: '1 1' },
     ], { duration: o.ms || 420, easing: 'cubic-bezier(.2,.75,.3,1)' });
-    puffs(r.left + r.width / 2, r.bottom - 2, o.dust || 4, { size: 10, reach: r.width * 0.4, spread: r.width * 0.35, delay: d, fill: p.paper });
+    puffs(r.left + r.width / 2, r.bottom - 2, o.dust == null ? 4 : o.dust, { size: 10, reach: r.width * 0.4, spread: r.width * 0.35, delay: d, fill: p.paper });
     if (o.say) {
       burst(r, { n: 18, len: 46, width: 16, pad: 10, delay: d, life: 0.6 });
       /* окно в этот момент ещё съезжает своим появлением (modalin), поэтому надпись с запасом выше */
