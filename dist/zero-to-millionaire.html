@@ -4355,6 +4355,7 @@ const Toon = (() => {
   }
   function charAct(cls) {
     const c = el('char');
+    if (c.classList.contains(cls)) return; /* прежний прыжок ещё идёт (×4, ×8): доигрывает, а не обрывается в начало */
     c.classList.remove('jump', 'shake');
     void c.getBoundingClientRect();
     c.classList.add(cls);
