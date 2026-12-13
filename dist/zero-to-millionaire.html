@@ -5405,9 +5405,12 @@ const Toon = (() => {
     $('stPassive').textContent = short(C.passive(s));
     const nj = C.nextJob(s);
     const need = nj ? C.jobNeed(s) : 0, sk = $('stSkill');
-    sk.innerHTML = s.skill + (nj ? `<small>/${need}</small><span class="hp sk"><span class="hp-fill" style="width:${Math.min(100, s.skill / need * 100)}%"></span></span>` : '');
+    /* та же цель и та же длина числа: меняем только число и ширину полоски, и она доезжает за 0,4 с, как у здоровья.
+       Пересборка и замер fitSkill (он на миг снимает .fit и прячет полоску) — только когда меняется вид «120/461» */
+    const skW = nj ? Math.min(100, s.skill / need * 100) + '%' : '', skKey = nj ? String(s.skill).length + '/' + need : '', skFill = sk.querySelector('.hp-fill');
+    if (nj && skFill && sk.dataset.k === skKey) { sk.firstChild.nodeValue = s.skill; skFill.style.width = skW; }
+    else { sk.innerHTML = s.skill + (nj ? `<small>/${need}</small><span class="hp sk"><span class="hp-fill" style="width:${skW}"></span></span>` : ''); sk.dataset.k = skKey; fitSkill(); }
     sk.title = nj ? `Навык ${s.skill} из ${need} для повышения` : '';
-    fitSkill();
     $('stNetwork').textContent = s.network;
     const hp = Math.round(s.health);
     $('stHealth').textContent = hp;
