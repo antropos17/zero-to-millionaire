@@ -1030,7 +1030,7 @@ html[data-theme="dusk"] .screen { background: radial-gradient(circle at 50% 18%,
 .auto-sw i::after { content: ''; position: absolute; top: 2px; left: 2px; width: 14px; height: 14px; border-radius: 50%; background: var(--navy); transition: left 0.12s; }
 .auto-sw[aria-checked="true"] i { background: var(--green, #17A865); }
 .auto-sw[aria-checked="true"] i::after { left: 16px; background: #fff; }
-.auto-sw b { font-weight: 900; font-size: 14px; line-height: 1.2; }
+.auto-sw b { font-weight: 900; font-size: 14px; line-height: 1.2; overflow-wrap: break-word; hyphens: auto; }
 .auto-sw span { grid-column: 2; font-size: 12px; line-height: 1.25; color: var(--muted); font-weight: 700; }
 .auto-bar .auto-sw { flex: none; min-height: 32px; }
 .auto-bar .auto-sw b { font-size: 13px; }
@@ -1043,7 +1043,8 @@ html[data-theme="dusk"] .screen { background: radial-gradient(circle at 50% 18%,
 .auto-res span { flex: 1 1 100%; }
 .auto-res button { flex: 1; min-height: 44px; font-size: 14px; }
 .auto-res button[aria-checked="true"] { background: var(--yellow); }
-.auto-list { display: grid; grid-template-columns: 1fr 1fr; gap: 2px 8px; }
+/* колонки поровну при любом шрифте: длинное название («Рекомендации» при 130% на 393–412px) переносится, а не раздвигает список шире окна */
+.auto-list { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 2px 8px; }
 .auto-list .auto-sw { width: 100%; }
 .auto-list li:first-child { grid-column: 1 / -1; }
 .modal.auto .auto-off { opacity: 0.55; }
