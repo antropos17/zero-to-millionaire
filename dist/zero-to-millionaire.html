@@ -409,6 +409,7 @@ img, svg { display: block; }
 .focus .charge::before { inset: -11px 0 -11px -4px; }
 .focus button span { overflow: hidden; text-overflow: ellipsis; }
 .focus button[aria-checked="true"] { background: var(--navy); color: #fff; }
+.focus button:focus-visible, .tabs button:focus-visible { z-index: 1; } /* кольцо фокуса над соседней кнопкой: следующая в ряду рисовалась поверх его края */
 /* подписи не влезли целиком (крупный системный шрифт): сначала меньше поля и значки, потом шрифт 10px (при 130 % это 13px),
    и только если и так не влезло — без значков. Высоту ряда задаёт звезда, она не меняется. Классы ставит fitLabels */
 .focus.tight { gap: 3px; }
