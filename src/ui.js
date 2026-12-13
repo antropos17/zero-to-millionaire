@@ -1335,6 +1335,7 @@
     $('autoBtn').setAttribute('aria-pressed', String(M.auto));
     $('speedBtn').textContent = `×${M.speed}`;
     $('speedBtn').setAttribute('aria-label', `Скорость ×${M.speed}`);
+    document.querySelector('.slot').classList.toggle('fast', fast());
     $('soundBtn').setAttribute('aria-pressed', String(M.sound));
     $('soundBtn').setAttribute('aria-label', M.sound ? 'Звук включён' : 'Звук выключен');
     document.querySelectorAll('.focus button[data-focus]').forEach((b) => {
