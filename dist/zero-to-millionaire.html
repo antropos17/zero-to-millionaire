@@ -99,7 +99,7 @@
 /* телефон: без системной подсветки тапа (у кнопок своё нажатие), без «потяни, чтобы обновить» и без меню долгого нажатия на картинках */
 html { -webkit-text-size-adjust: 100%; height: 100%; background: var(--blue); -webkit-tap-highlight-color: transparent; overscroll-behavior: none; }
 body { overscroll-behavior: none; }
-img { -webkit-touch-callout: none; }
+img { -webkit-touch-callout: none; pointer-events: none; } /* Android: без меню «Скачать картинку» по долгому нажатию; мышью не тащится; тап уходит в кнопку под ней */
 button, summary, [role="tab"] { -webkit-user-select: none; user-select: none; touch-action: manipulation; }
 body {
   margin: 0;
