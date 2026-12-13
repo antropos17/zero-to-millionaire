@@ -375,7 +375,7 @@ img, svg { display: block; }
 .msg > span:first-child { min-width: 0; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
 .msg .delta { font-family: var(--display); font-weight: 700; font-size: 16px; line-height: 1; white-space: nowrap; text-align: right; flex: none; }
 .msg .delta small { display: block; font-family: var(--body); font-weight: 700; font-size: 10.5px; line-height: 1.1; color: #6B5A12; margin-bottom: 1px; }
-.msg .delta.pos { color: var(--green-d); }
+.msg .delta.pos { color: #0A6338; } /* на жёлтом слоте: --green-d 3,6:1, #0A6338 5,1:1 */
 .msg .delta.neg { color: var(--red-d); }
 .msg.bad > span:first-child { color: var(--red-d); }
 
