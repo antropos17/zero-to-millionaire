@@ -1588,7 +1588,7 @@
       if (!traitOpen || !C.extraTrait(S)) return;
       renderTraits();
       openedAt = Date.now();
-      save();
+      render(); save();
       $('traitBox').focus();
     });
   }
