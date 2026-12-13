@@ -544,6 +544,8 @@ img, svg { display: block; }
 .shop li.gold h3 { color: #7A5200; }
 /* скидка за рекламу: метка в углу кнопки, цена на кнопке уже со скидкой */
 .shop-act { position: relative; }
+/* зона «убрать за $X» начинается под нижним краем кнопки карты (её тень 4px): нажатие по низу «+1 карта» не убирает карту */
+.under .link-btn::before { bottom: -10px; height: 24px; }
 .shop-act[data-sale]::before { content: attr(data-sale); position: absolute; z-index: 1; top: -7px; right: -5px; padding: 0 5px; border: 2px solid var(--navy); border-radius: 8px; background: var(--yellow); color: var(--navy); font-size: 11px; font-weight: 900; line-height: 14px; pointer-events: none; }
 .life-btns[hidden] { display: none; }
 .life-btns { display: grid; grid-template-columns: 1fr; gap: 8px; margin-top: 10px; }
@@ -912,7 +914,7 @@ img, svg { display: block; }
   .titlebar.tight h1 { font-size: 13px; }
   .under { height: 17px; line-height: 17px; }
   .under small, .under .link-btn { font-size: 12.5px; line-height: 17px; }
-  .under .link-btn::before { height: 29px; }
+  .under .link-btn::before { height: 26px; }
   .shop-act { width: 150px; }
   .btn-buy { font-size: 15px; padding: 8px 8px 9px; }
   .btn-buy span { font-size: 14px; }
