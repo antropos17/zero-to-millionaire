@@ -1768,6 +1768,7 @@
   function openAuto() {
     if (!ownsAuto() || autoOpen || menuOpen || storeOpen || modalOpen || forkOpen || chargeOpen || traitOpen || scOpen || adOpen) return;
     autoOpen = true;
+    hideRecap();
     clearTimeout(timer);
     if (phase === 'spinning') anims.slice().forEach((a) => a.finish());
     renderAuto();
@@ -1964,6 +1965,7 @@
     clearTimeout(timer);
     if (phase === 'spinning') anims.slice().forEach((a) => a.finish());
     storeOpen = true;
+    hideRecap();
     storeNote('');
     renderStore();
     $('storeLay').hidden = false;
