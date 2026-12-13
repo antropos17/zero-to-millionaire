@@ -388,6 +388,8 @@ img, svg { display: block; }
   overflow: hidden;
   position: relative;
 }
+/* в темах края барабана в тон темы, а не прежние бежевые (#E4E0D2) */
+html[data-theme] .reel { background: linear-gradient(180deg, color-mix(in srgb, var(--paper-2) 90%, var(--muted)) 0, var(--paper) 22%, var(--paper) 78%, color-mix(in srgb, var(--paper-2) 90%, var(--muted)) 100%); }
 .reel.hit-good { box-shadow: 0 0 0 3px var(--green), 0 0 14px 3px rgba(23, 168, 101, 0.8); }
 .reel.hit-bad { box-shadow: 0 0 0 3px var(--red), 0 0 14px 3px rgba(240, 80, 60, 0.8); }
 .reel.hit-fork { box-shadow: 0 0 0 3px #fff, 0 0 14px 3px rgba(255, 255, 255, 0.9); }
