@@ -1105,7 +1105,9 @@ html[data-theme="dusk"] .screen { background: radial-gradient(circle at 50% 18%,
 .auto-sw[aria-checked="true"] i::after { left: 16px; background: #fff; }
 .auto-sw b { font-weight: 900; font-size: 14px; line-height: 1.2; }
 .auto-sw span { grid-column: 2; font-size: 12px; line-height: 1.25; color: var(--muted); font-weight: 700; }
-.auto-bar .auto-sw { flex: none; min-height: 32px; }
+.auto-bar .auto-sw { flex: none; min-height: 32px; position: relative; }
+/* зона нажатия на всю высоту полоски (40px), сам переключатель 32px */
+.auto-bar .auto-sw::before { content: ''; position: absolute; inset: -4px 0; }
 .auto-bar .auto-sw b { font-size: 13px; }
 .modal.auto { width: min(440px, 100%); gap: 9px; }
 /* прокручивается только список правил: «Готово» всегда на виду, как в #modalBox */
