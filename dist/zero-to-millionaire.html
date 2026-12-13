@@ -299,7 +299,8 @@ img, svg { display: block; }
 #scene .smoke { animation: smoke 3.6s ease-out infinite; animation-delay: var(--dl); opacity: 0; }
 @keyframes smoke { 0% { transform: translate(0, 0) scale(0.5); opacity: 0; } 20% { opacity: 0.8; } 100% { transform: translate(14px, -34px) scale(1.5); opacity: 0; } }
 #scene .snow { animation: fall var(--d) linear infinite; animation-delay: var(--dl); }
-@keyframes fall { from { transform: translate(0, -12px); } to { transform: translate(18px, 195px); } }
+/* снежинка проявляется, а не возникает посреди неба на каждом новом круге */
+@keyframes fall { from { transform: translate(0, -12px); opacity: 0; } 12% { opacity: 1; } to { transform: translate(18px, 195px); } }
 #scene .leaf { animation: leaf var(--d) ease-in infinite; animation-delay: var(--dl); opacity: 0; }
 @keyframes leaf { 0% { transform: translate(0, 0) rotate(0); opacity: 0; } 10% { opacity: 1; } 100% { transform: translate(-26px, 58px) rotate(220deg); opacity: 0; } }
 #scene .peck { transform-origin: 30% 100%; animation: peck 2.8s ease-in-out infinite; }
