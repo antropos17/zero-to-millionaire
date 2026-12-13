@@ -708,6 +708,10 @@ img, svg { display: block; }
 .ad-bar { height: 16px; border: 2px solid var(--navy); border-radius: 999px; overflow: hidden; background: var(--paper-2); }
 .ad-fill { height: 100%; width: 0; background: var(--yellow); }
 .ad-left { font-weight: 900; font-variant-numeric: tabular-nums; text-align: center; }
+/* реклама поверх другого окна (золотой вариант развилки, четвёртая черта, «Удвоить» в «Пока тебя не было», развилка или миллион, открывшиеся во время ролика): затемнение одно, у рекламы.
+   Два слоя по 0,72 давали почти чёрный экран; нижнее окно приглушает затемнение рекламы. Без своего fade, иначе фон на миг светлеет */
+body:has(#adLay:not([hidden])) .overlay:not([hidden]):not(#adLay) { background: transparent; }
+body:has(.overlay:not([hidden]):not(#adLay)) #adLay { animation: none; }
 .charge-opts .opt { grid-template-columns: 38px 1fr; column-gap: 12px; align-items: center; background: var(--paper); padding: 9px 12px 10px; }
 .charge-opts .opt img { width: 38px; height: 38px; grid-row: span 2; }
 .charge-opts .opt b, .charge-opts .opt span { grid-column: 2; }
