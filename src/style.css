@@ -219,6 +219,7 @@ img, svg { display: block; }
 @keyframes boat { to { transform: translate(-34px, 1px); } }
 #scene .fade { animation: fade 0.45s ease-out; }
 @keyframes homepop { 0% { transform: scale(0.55); opacity: 0; } 55% { opacity: 1; } 100% { transform: scale(1); } }
+#far.pop > g { transform-box: fill-box; transform-origin: 50% 100%; animation: homepop 0.6s cubic-bezier(0.3, 1.4, 0.5, 1); }
 #scene .cloud { animation: drift var(--d) linear infinite; animation-delay: var(--dl); }
 @keyframes drift { from { transform: translate(-70px, var(--y)); } to { transform: translate(470px, var(--y)); } }
 #scene .glow { transform-origin: 50% 50%; animation: glow 3.5s ease-in-out infinite; }

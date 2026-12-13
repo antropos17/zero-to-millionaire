@@ -250,7 +250,7 @@
     part('tree', villa ? 'palm' : 't' + season, () => (villa ? Art.palm(366, 142, 58, 'fade') : Art.tree(season)));
     part('coins', 'c' + coinCount(s), () => Art.coins(coinCount(s)));
     const a = C.age(s);
-    part('far', tr.dacha ? 'dacha' : '', () => (tr.dacha ? Art.dacha() : ''));
+    if (part('far', tr.dacha ? 'dacha' : '', () => (tr.dacha ? `<g>${Art.dacha()}</g>` : '')) && !firstTime && tr.dacha) pop('far');
     /* траты после миллиона: дальний план и табличка у дома; новая появляется с той же «пружинкой» */
     const sp = (s.spends || []).map((e) => e.id), spKey = sp.join();
     const spFresh = new Set(firstTime || spendWas == null ? [] : sp.filter((x) => !spendWas.includes(x)));
