@@ -2067,8 +2067,12 @@
     steps(focus, ['tight', 'tighter', 'tightest'], () => Array.from(focus.querySelectorAll('button span')).some(over));
     /* меряем по самой длинной подписи «Авто», чтобы класс не менялся от нажатия */
     const auto = $('autoBtn'), was = auto.textContent;
+    auto.style.minWidth = '';
     auto.textContent = 'Авто: выкл';
     steps(document.querySelector('.slot'), ['tight', 'tighter'], () => over(document.querySelector('.ctrl')));
+    /* колонка 1.4fr растёт по подписи: держим ширину «Авто: выкл», иначе «вкл»/«выкл» двигает «×1» */
+    auto.style.width = 'max-content'; const autoW = auto.getBoundingClientRect().width; auto.style.width = '';
+    auto.style.minWidth = autoW + 'px';
     auto.textContent = was;
     const tabs = document.querySelector('.tabs');
     steps(tabs, ['tight'], () => over(tabs));
