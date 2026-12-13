@@ -224,7 +224,6 @@
     if (firstTime || s.month < lastDrawnMonth) scene.classList.remove('live');
     lastDrawnMonth = s.month;
     el('sun').style.transform = `translate(${(30 + f * 340).toFixed(1)}px, ${(112 - Math.sin(Math.PI * f) * 88).toFixed(1)}px)`;
-    if (!scene.classList.contains('live')) { void scene.getBoundingClientRect(); requestAnimationFrame(() => scene.classList.add('live')); }
     el('sunDisc').setAttribute('fill', mix('#FFE889', '#FF9A5C', late));
     const ground = villa ? '#F0DDA6' : ['#8FD66B', '#6CC455', '#D6B85A', '#EEF3FA'][season];
     el('ground').setAttribute('fill', ground);
@@ -267,6 +266,7 @@
     part('charBody', [s.job, a < 45 ? 0 : a < 57 ? 1 : 2, s.health < 25 ? 0 : s.health < 50 ? 1 : 2, L.hero].join(), () => Art.person({ job: s.job, age: a, health: s.health, look: L.hero }));
     part('charTag', s.money < 0 ? 'debt' : 'ok', () => (s.money < 0 ? '<rect x="-16" y="-104" width="32" height="15" rx="7.500" fill="#F0503C"/><text x="0" y="-93" text-anchor="middle" font-family="Nunito, sans-serif" font-weight="900" font-size="9.500" fill="#fff">долг</text>' : ''));
     part('weather', villa ? 'none' : season === 3 ? 'snow' : season === 2 ? 'leaves' : 'none', () => Art.weather(villa ? '' : season === 3 ? 'snow' : season === 2 ? 'leaves' : ''));
+    if (!scene.classList.contains('live')) { void scene.getBoundingClientRect(); requestAnimationFrame(() => scene.classList.add('live')); }
   }
   function charAct(cls) {
     const c = el('char');
