@@ -83,8 +83,11 @@
   const signed = (n) => { const r = Math.round(n); return (r < 0 ? '−\u2060$' : '+\u2060$') + nf.format(Math.abs(r)); };
   /* множитель «Удачного года» для подписей: 1.5 → «1,5» */
   const boostK = () => String(C.BOOST_K).replace('.', ',');
-  const short = (n) => {
-    const a = Math.abs(n), sg = n < 0 ? '−' : '';
+  /* down: вниз до видимого знака (прогноз «к 65» ниже цели не пишет «$1000 тыс» или саму цель) */
+  const short = (n, down) => {
+    const sg = n < 0 ? '−' : '';
+    let a = Math.abs(n);
+    if (down) { const q = a >= 1e9 ? 1e8 : a >= 1e6 ? 1e5 : a >= 1e4 ? 1e3 : 1; a = Math.floor(a / q) * q; }
     if (a >= 1e9) return sg + '$' + pf.format(a / 1e9).replace(',0', '') + ' млрд';
     if (a >= 1e6) return sg + '$' + pf.format(a / 1e6).replace(',0', '') + ' млн';
     if (a >= 1e4) return sg + '$' + Math.round(a / 1e3) + ' тыс';
@@ -1293,7 +1296,7 @@
       f.innerHTML = `${signed(ev)} в месяц · ${name} <b>в ${years(C.START_AGE + Math.floor((S.month + need) / C.YEAR))}</b>`;
     } else {
       f.className = 'forecast late';
-      f.innerHTML = `${signed(ev)} в месяц · к 65 <b>${S.wonAt == null ? 'только ' : ''}${short(S.money + ev * left)}</b>`;
+      f.innerHTML = `${signed(ev)} в месяц · к 65 <b>${S.wonAt == null ? 'только ' : ''}${short(S.money + ev * left, true)}</b>`;
     }
   }
 
