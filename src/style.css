@@ -936,7 +936,7 @@ img, svg { display: block; }
 .store-shelves { display: grid; gap: 18px; }
 /* прокручиваются только полки: «Закрыть» всегда на виду, как в #autoBox */
 #storeBox { overflow: hidden; grid-template-rows: auto auto minmax(0, 1fr) auto auto; }
-#storeBox .store-shelves { overflow-y: auto; min-height: 0; align-content: start; overscroll-behavior: contain; }
+#storeBox .store-shelves { overflow-y: auto; min-height: 0; align-content: start; overscroll-behavior: contain; padding: 6px; margin: -6px; }
 .store-shelf h3 { font-family: var(--display); font-weight: 700; font-size: 13px; margin-bottom: 6px; }
 .store-shelf ul { display: grid; gap: 6px; }
 .store-shelf li { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 10px; padding: 8px 10px; background: #fff; border: 2px solid var(--paper-2); border-radius: 14px; }
