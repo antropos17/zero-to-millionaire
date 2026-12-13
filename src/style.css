@@ -573,7 +573,8 @@ img, svg { display: block; }
 
 /* Покупки по сферам жизни: заголовок в стиле .sub с иконкой сферы, разделы всегда открыты.
    Счётчик: сколько строк раздела можно купить сейчас, место под него всегда занято */
-.shop-groups .sub { display: flex; align-items: center; gap: 8px; height: 44px; margin: 0; padding: 14px 2px 0 0; border-top: 2px solid var(--paper-2); line-height: 16px; }
+/* высота строки растёт с крупным системным шрифтом (--tz ставит fitLabels): при 130 % буквы 17px в строке 16px обрезались краем названия (у «д» ножки, у «Ё» точки) */
+.shop-groups .sub { display: flex; align-items: center; gap: 8px; height: 44px; margin: 0; padding: 14px 2px 0 0; border-top: 2px solid var(--paper-2); line-height: calc(16px * var(--tz, 1)); }
 .shop-groups .sub:first-child { border-top: 0; }
 .shop-groups .sub > img { flex: none; width: 20px; height: 20px; }
 .shop-groups .shop { padding-top: 0; }
@@ -590,6 +591,7 @@ img, svg { display: block; }
   .shop-groups .sub { font-size: 12px; line-height: 14px; height: 29px; padding-top: 7px; }
   .shop-groups .sub:first-child { margin-top: -4px; height: 33px; padding-top: 4px; }
   .shop-groups .sub > img { width: 16px; height: 16px; }
+  .shop-groups .sub { line-height: calc(14px * var(--tz, 1)); } /* как выше: строка растёт с крупным шрифтом, высота заголовка та же */
 }
 
 /* Цели и черта */
