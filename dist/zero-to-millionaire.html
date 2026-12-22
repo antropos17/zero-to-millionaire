@@ -5933,6 +5933,7 @@ const Toon = (() => {
     menuOpen = false; entered = true;
     $('menuLay').hidden = true;
     pulse(document.querySelector('.app'), 'enter');
+    if (entered0) $('menuBtn').focus({ preventScroll: true }); /* меню открыли кнопкой ☰: фокус возвращается на неё, а не в body */
     /* первая жизнь ещё не начата (сохранения нет): сценарии, купленные в магазине меню, предлагаются сразу */
     if (!entered0 && !hasSave && S.life === 1 && S.month === 0 && !S.scOptions && C.ownedScenarios(M.owned).length) S = C.newState(null, 1, null, C.ownedScenarios(M.owned));
     const gone = away;
