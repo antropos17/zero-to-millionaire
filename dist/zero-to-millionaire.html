@@ -5370,7 +5370,7 @@ const Toon = (() => {
     const ev = C.expected(S), left = C.monthsLeft(S);
     if (ev <= 0) {
       f.className = 'forecast late';
-      f.innerHTML = '<b>Так миллион не накопить</b>: поправь здоровье.';
+      f.innerHTML = (S.wonAt == null ? '<b>Так миллион не накопить</b>' : '<b>Доход ушёл в ноль</b>') + ': поправь здоровье.';
       return;
     }
     /* после миллиона прогноз считает до следующей ступени богатства */
