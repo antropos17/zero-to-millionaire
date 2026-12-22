@@ -1395,6 +1395,9 @@
     modalAlt = o.altAction || null; altKeeps = !!o.altKeeps;
     $('modalAlt').hidden = !o.alt;
     $('modalAlt').textContent = o.alt || '';
+    /* пустые ряды сетки (нет картинок, нет второй кнопки) всё равно добавляли по зазору 12px: убираем их из шаблона */
+    $('modalBox').classList.toggle('no-art', !(o.art || []).length);
+    $('modalBox').classList.toggle('no-alt', !o.alt);
     $('overlay').hidden = false;
     openedAt = Date.now();
     $('modalBox').focus();
