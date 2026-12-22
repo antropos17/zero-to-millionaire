@@ -771,7 +771,7 @@
   function ownsNoAds() { return C.noAds(M.owned); }
   function withAd(onDone) {
     if (adOpen) return;
-    if (!ownsNoAds()) { openAd(onDone); return; }
+    if (!ownsNoAds()) { hideRecap(); openAd(onDone); return; } /* лента итога уходит перед любым окном, и перед роликом тоже */
     clearTimeout(timer);
     onDone();
   }
