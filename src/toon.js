@@ -25,7 +25,8 @@ const Toon = (() => {
       document.body.appendChild(cv);
       g = cv.getContext('2d');
     }
-    const w = innerWidth, h = innerHeight, d = Math.min(2, window.devicePixelRatio || 1);
+    /* размер берём у самого холста (100% области без полосы прокрутки): innerWidth шире на полосу, и картинка сжималась и съезжала влево */
+    const w = cv.clientWidth || innerWidth, h = cv.clientHeight || innerHeight, d = Math.min(2, window.devicePixelRatio || 1);
     if (w !== W || h !== H || d !== dpr) { W = w; H = h; dpr = d; cv.width = Math.round(w * d); cv.height = Math.round(h * d); }
   }
   function kick() { if (!raf) { last = performance.now(); raf = requestAnimationFrame(tick); } }
