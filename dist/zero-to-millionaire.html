@@ -4442,7 +4442,8 @@ const Toon = (() => {
     const paint = (v) => { shownMoney = v; setMoney(v); m.classList.toggle('debt', v < 0); };
     if (!dur || from === to) { paint(to); return; }
     const step = (now) => {
-      const k = Math.min(1, (now - t0) / dur), e = 1 - Math.pow(1 - k, 3);
+      /* метка кадра бывает раньше t0 (кадр начался до вызова): без нижней границы кубическая кривая улетает в огромный минус */
+      const k = Math.max(0, Math.min(1, (now - t0) / dur)), e = 1 - Math.pow(1 - k, 3);
       paint(from + (to - from) * e);
       if (k < 1) moneyRaf = requestAnimationFrame(step); else paint(to);
     };
