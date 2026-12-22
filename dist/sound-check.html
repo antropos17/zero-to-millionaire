@@ -1948,7 +1948,7 @@ function makeSounds(window, SOUND_DATA) {
     } catch (e) { /* без звука */ }
   }
   function play(k) {
-    if (!M.sound) return;
+    if (!M.sound || document.hidden) return;
     wake();
     const t = takes[k];
     if (!t || t.state !== 'decoding') { sound(k); return; }

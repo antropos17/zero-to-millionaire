@@ -445,7 +445,7 @@
     } catch (e) { /* без звука */ }
   }
   function play(k) {
-    if (!M.sound) return;
+    if (!M.sound || document.hidden) return;
     wake();
     const t = takes[k];
     if (!t || t.state !== 'decoding') { sound(k); return; }
@@ -513,6 +513,7 @@
         { transform: 'translateY(0)', filter: 'blur(0px)' },
       ], { duration: dur * (0.62 + i * 0.38 / (n - 1)) });
       a.onfinish = () => {
+        a.onfinish = null; /* один раз: при уходе со вкладки обработчик зовётся сразу, а запоздалое событие finish уже ничего не делает */
         strip.style.transform = '';
         setReel(i, target[i]);
         const early = performance.now() - started < a.effect.getTiming().duration - 30;
@@ -2118,7 +2119,8 @@
     if (document.hidden) {
       hiddenAt = Date.now();
       clearTimeout(timer);
-      anims.slice().forEach((a) => a.finish());
+      /* событие finish пришло бы только с первым кадром после возвращения, уже поверх окна «Пока тебя не было»: месяц досчитываем сейчас, до сохранения */
+      anims.slice().forEach((a) => { a.finish(); if (a.onfinish) a.onfinish(); });
       save();
     } else {
       const gone = hiddenAt ? Date.now() - hiddenAt : 0;
