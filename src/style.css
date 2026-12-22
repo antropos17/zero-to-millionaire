@@ -110,6 +110,7 @@ img, svg { display: block; }
   box-shadow: 0 2px 0 var(--navy);
 }
 .icon-btn:active { transform: translateY(2px); box-shadow: none; }
+.icon-btn:focus-visible { outline-color: var(--navy); } /* своя тень кнопки перебивает тёмный ореол фокуса, а белая обводка на голубом небе почти не видна */
 /* круг остаётся 32px, а зона нажатия — 48×48 (Android: 48dp); промежуток 16px, чтобы зоны соседей не заходили друг на друга */
 .icon-btn { position: relative; }
 /* отступы считаются от внутренней стороны рамки (2px), поэтому на 2px больше */
