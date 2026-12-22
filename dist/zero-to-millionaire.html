@@ -288,6 +288,8 @@ img, svg { display: block; }
 #kin .pop, #kinFront .pop { transform-box: fill-box; transform-origin: 50% 100%; animation: homepop 0.6s cubic-bezier(0.3, 1.4, 0.5, 1); }
 #vehicle.pop > g > g { transform-box: fill-box; transform-origin: 50% 100%; animation: homepop 0.6s cubic-bezier(0.3, 1.4, 0.5, 1); }
 #backdrop .lights { opacity: var(--lit, 0); transition: opacity 1.2s; }
+/* новая жизнь и первый кадр: свет в окнах и цвет холмов встают сразу, как солнце (#scene.live) */
+#scene:not(.live) #backdrop .lights, #scene:not(.live) #ground, #scene:not(.live) #hillNear, #scene:not(.live) #hillFar { transition: none; }
 #scene .boat { animation: boat 11s ease-in-out infinite alternate; }
 @keyframes boat { to { transform: translate(-34px, 1px); } }
 #scene .fade { animation: fade 0.45s ease-out; }
@@ -4313,7 +4315,6 @@ const Toon = (() => {
     if (firstTime || s.month < lastDrawnMonth) scene.classList.remove('live');
     lastDrawnMonth = s.month;
     el('sun').style.transform = `translate(${(30 + f * 340).toFixed(1)}px, ${(112 - Math.sin(Math.PI * f) * 88).toFixed(1)}px)`;
-    if (!scene.classList.contains('live')) { void scene.getBoundingClientRect(); requestAnimationFrame(() => scene.classList.add('live')); }
     el('sunDisc').setAttribute('fill', mix('#FFE889', '#FF9A5C', late));
     const ground = villa ? '#F0DDA6' : ['#8FD66B', '#6CC455', '#D6B85A', '#EEF3FA'][season];
     el('ground').setAttribute('fill', ground);
@@ -4356,6 +4357,7 @@ const Toon = (() => {
     part('charBody', [s.job, a < 45 ? 0 : a < 57 ? 1 : 2, s.health < 25 ? 0 : s.health < 50 ? 1 : 2, L.hero].join(), () => Art.person({ job: s.job, age: a, health: s.health, look: L.hero }));
     part('charTag', s.money < 0 ? 'debt' : 'ok', () => (s.money < 0 ? '<rect x="-16" y="-104" width="32" height="15" rx="7.500" fill="#F0503C"/><text x="0" y="-93" text-anchor="middle" font-family="Nunito, sans-serif" font-weight="900" font-size="9.500" fill="#fff">долг</text>' : ''));
     part('weather', villa ? 'none' : season === 3 ? 'snow' : season === 2 ? 'leaves' : 'none', () => Art.weather(villa ? '' : season === 3 ? 'snow' : season === 2 ? 'leaves' : ''));
+    if (!scene.classList.contains('live')) { void scene.getBoundingClientRect(); requestAnimationFrame(() => scene.classList.add('live')); }
   }
   function charAct(cls) {
     const c = el('char');
