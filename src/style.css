@@ -590,7 +590,7 @@ img, svg { display: block; }
 .shop-note .shop-text { grid-column: 2 / 4; grid-row: 1; }
 .shop-note .shop-act { grid-column: 2; grid-row: 1; width: 0; visibility: hidden; overflow: hidden; }
 /* низкий телефон: заголовки прежней высоты, чтобы первый экран вмещал столько же строк */
-@media (max-height: 700px) and (max-width: 919px) {
+@media (max-height: 700px) and (max-width: 919px), (max-height: 480px) and (max-width: 1023px) {
   .shop-groups .sub { font-size: 12px; line-height: 14px; height: 29px; padding-top: 7px; }
   .shop-groups .sub:first-child { margin-top: -4px; height: 33px; padding-top: 4px; }
   .shop-groups .sub > img { width: 16px; height: 16px; }
@@ -792,7 +792,7 @@ img, svg { display: block; }
   /* 15px — мельче крупного текста (18,66px жирным): белый на #F0503C 3,55:1, на #D63B27 4,65:1 (нужно 4,5) */
   .btn-spin:not(:disabled):not(.menu-box *) { background: #D63B27; }
 }
-@media (max-height: 700px) and (max-width: 919px) {
+@media (max-height: 700px) and (max-width: 919px), (max-height: 480px) and (max-width: 1023px) {
   .forecast { display: none; }
   /* сцена на 11px ниже, чтобы выросшие «Крутить», «Авто» и «×1» не отняли место у вкладок */
   .scene-wrap { height: 89px; }
@@ -808,14 +808,15 @@ img, svg { display: block; }
 }
 
 /* На низком телефоне в альбомной ориентации страница прокручивается обычным образом */
-@media (max-height: 480px) and (max-width: 919px) {
+@media (max-height: 480px) and (max-width: 1023px) {
   body { overflow: auto; }
   .app { height: auto; }
   .desk { min-height: 300px; }
 }
 /* Телефон боком: два столбца без прокрутки страницы. Слева сцена во всю высоту, справа вкладки и под ними слот,
    так «Крутить» всегда на экране, а не под всем списком покупок */
-@media (orientation: landscape) and (max-height: 480px) and (min-width: 560px) and (max-width: 919px) {
+/* большие телефоны боком (932×430 и т. п.) шире 920px, но остаются телефонами: граница по ширине для них 1024px */
+@media (orientation: landscape) and (max-height: 480px) and (min-width: 560px) and (max-width: 1023px) {
   body { overflow: hidden; }
   .app {
     height: 100vh;
@@ -832,6 +833,10 @@ img, svg { display: block; }
   .titlebar, .hud { flex: none; }
   .desk { grid-area: desk; min-height: 0; }
   .slot { grid-area: slot; margin: 0 calc(-8px - var(--sa-r)) 0 0; padding-right: calc(12px + var(--sa-r)); border-left: var(--line); }
+  /* четыре барабана и множитель в узкой правой колонке: барабаны чуть уже, чтобы ряд не вылезал за край */
+  .slot.has-mult.four .reel { width: 35px; }
+  .slot.has-mult.four .strip img { width: 35px; padding: 14px 2px; }
+  .slot.has-mult.four .mult { width: 28px; }
   /* развилка и окна выбора боком: варианты в ряд, так отказ виден сразу, без прокрутки */
   .modal.fork { width: min(760px, 100%); gap: 9px; padding: 14px 18px; }
   .fork-opts { grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); }
@@ -841,7 +846,7 @@ img, svg { display: block; }
 }
 
 /* ---------- Широкий экран: автомат слева, вкладки справа ---------- */
-@media (min-width: 920px) {
+@media (min-width: 1024px), (min-width: 920px) and (min-height: 481px) {
   body { overflow: auto; height: auto; min-height: 100%; }
   .app {
     height: auto;
