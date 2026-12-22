@@ -638,7 +638,9 @@
   function pushLog(text, delta, tone) {
     M.log.unshift({ a: C.age(S), text, delta, tone });
     if (M.log.length > 40) M.log.length = 40;
+    logAdded++;
   }
+  let logAdded = 0, logHtml = '';
 
   /* месяц, которым жизнь кончилась без миллиона, звучит только остановками барабанов: проигрыш беззвучен */
   const lostLife = () => S.status !== 'playing' && S.wonAt == null;
@@ -1212,10 +1214,19 @@
 
   function renderLog() {
     const list = $('log');
-    if (!M.log.length) { list.innerHTML = '<li class="empty">Пока тихо. События появятся после первых совпадений.</li>'; return; }
-    list.innerHTML = M.log.map((e) =>
+    if (!M.log.length) { logHtml = ''; logAdded = 0; list.innerHTML = '<li class="empty">Пока тихо. События появятся после первых совпадений.</li>'; return; }
+    const h = M.log.map((e) =>
       `<li class="${e.tone}"><span class="when">${years(e.a)}</span><span>${esc(e.text)}</span><span class="amt">${e.delta == null ? '' : signed(e.delta)}</span></li>`
     ).join('');
+    const added = logAdded;
+    logAdded = 0;
+    if (h === logHtml && list.children.length) return;
+    logHtml = h;
+    /* новые записи встают сверху: если ленту листали вниз, при автоспине строки под пальцем уезжали вниз с каждой записью.
+       Список пересобирается целиком, поэтому браузер сам место не держит: сдвигаем прокрутку на высоту новых строк */
+    const box = $('tab-log'), keep = !box.hidden && box.scrollTop > 0 ? Math.min(added, M.log.length - 1) : 0;
+    list.innerHTML = h;
+    if (keep > 0) box.scrollTop += list.children[keep].offsetTop - list.children[0].offsetTop;
   }
 
   const TRAIT_ICON = { scholar: 'study', social: 'network', athlete: 'health', heir: 'coin', lucky: 'chance', workaholic: 'work', frugal: 'finlit', financier: 'asset' };
