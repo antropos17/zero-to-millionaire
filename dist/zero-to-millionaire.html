@@ -693,7 +693,7 @@ img, svg { display: block; }
 .link-btn:active:not(:disabled) { opacity: 0.6; }
 
 .log { display: grid; gap: 6px; padding-top: 8px; }
-.log li { display: grid; grid-template-columns: 52px 1fr auto; gap: 8px; align-items: baseline; font-size: 13.5px; }
+.log li { display: grid; grid-template-columns: calc(52px * var(--tz, 1)) 1fr auto; gap: 8px; align-items: baseline; font-size: 13.5px; } /* колонка возраста растёт с крупным системным шрифтом: «22 года» при 130 % шире 52px и переносилась */
 .log .when { color: var(--muted); font-size: 12px; }
 .log .amt { font-weight: 900; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .log .good .amt { color: var(--green-d); }
