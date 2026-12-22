@@ -1415,6 +1415,7 @@
   const resume = () => { if (menuOpen) return; if (openStart()) return; if (S.fork) openFork(); else schedule(); };
 
   function showHelp() {
+    const from = document.activeElement; /* откуда открыли: «?» или «Как играть» в меню */
     const row = (icon, text) => `<li><img src="${ICON[icon]}" alt=""><span>${text}</span></li>`;
     openModal({
       art: [],
@@ -1429,7 +1430,7 @@
         + row('asset', 'Три разных символа могут собрать бонусный сет. Сеты и все шансы есть на вкладке «Колода».')
         + '</ul>',
       btn: M.seenHelp ? 'Понятно' : 'Начать',
-      action: () => { M.seenHelp = true; save(); resume(); },
+      action: () => { M.seenHelp = true; save(); if (from && from !== document.body && from.getClientRects().length) from.focus({ preventScroll: true }); resume(); },
     });
   }
 
