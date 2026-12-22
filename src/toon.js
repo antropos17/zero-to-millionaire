@@ -124,6 +124,9 @@ const Toon = (() => {
     g.font = `700 ${size}px Unbounded, Nunito, system-ui, sans-serif`;
     const half = g.measureText(text).width / 2 + size * 0.2 + 6;
     x = half * 2 >= W ? W / 2 : Math.max(half, Math.min(W - half, x));
+    /* и по высоте: над окном у верхнего края экрана (телефон боком) надпись иначе уходит за верх */
+    const vh = size * 0.8;
+    y = vh * 2 >= H ? H / 2 : Math.max(vh, Math.min(H - vh, y));
     add(o.life || 1.1, (k) => {
       let sx, sy;
       if (k < 0.2) { const b = back(k / 0.2, 2.6); sx = b * (1 + 0.25 * (1 - k / 0.2)); sy = b * (1 - 0.2 * (1 - k / 0.2)); }
