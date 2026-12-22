@@ -976,7 +976,7 @@
   /* o: title, desc, verb, price, enabled, progress 0..1, hint, done, link (текст ссылки под кнопкой), linkOn */
   function setRow(r, o) {
     if (r.h.textContent !== o.title) { r.h.textContent = o.title; fitTitle(r.h); }
-    if (r.p.innerHTML !== o.desc) r.p.innerHTML = o.desc;
+    if (r.desc !== o.desc) { r.desc = o.desc; r.p.innerHTML = o.desc; } /* сверка с прошлой строкой: innerHTML отдаёт неразрывный пробел сумм как &nbsp;, и описание переписывалось каждый месяц */
     const verb = r.b.firstElementChild, price = r.b.lastElementChild;
     if (verb.textContent !== o.verb) verb.textContent = o.verb || '';
     if (price.textContent !== (o.price || '')) price.textContent = o.price || '';
