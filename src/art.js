@@ -41,7 +41,8 @@ const Art = (() => {
     const tx = x + 6, ty = base - h;
     const frond = (d, col) => l(`M${tx} ${ty} ${d}`, col, 6.5);
     let rings = '';
-    for (let i = 1; i < 6; i++) rings += l(`M${x - 3 + i * 0.9} ${base - i * h / 6.5}h6`, '#8A5A3B', 0.9, 'opacity=".55"');
+    /* кольца коры по центру изогнутого ствола (точка на кривой q), а не уходят вправо */
+    for (let i = 1; i < 6; i++) { const t = i / 6.5; rings += l(`M${(x - 3 - 14 * t * (1 - t) + 6 * t * t).toFixed(2)} ${base - t * h}h6`, '#8A5A3B', 0.9, 'opacity=".55"'); }
     return `<g class="${cls || 'anim sway'}">${l(`M${x} ${base} q-7 ${-h / 2} 6 ${-h}`, '#B5794A', 7)}${rings}`
       + frond('q-16 -14 -34 0', '#2F9A4A') + frond('q-12 -24 -30 -20', '#46B158') + frond('q2 -20 16 -26', '#2F9A4A') + frond('q18 -16 34 -2', '#46B158') + frond('q14 -2 24 12', '#2F9A4A') + frond('q-8 2 -20 14', '#46B158')
       + c(tx - 2, ty + 3, 3.5, '#8A5A3B') + c(tx + 4, ty + 4, 3.2, '#7A4A2A') + '</g>';
