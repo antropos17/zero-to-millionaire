@@ -1974,7 +1974,8 @@
     storeOpen = false;
     $('storeLay').hidden = true;
     save();
-    if (storeFrom === 'menu') { renderMenu(); $('menuBox').focus(); return; }
+    if (storeFrom === 'menu') { renderMenu(); $('menuStore').focus({ preventScroll: true }); return; }
+    $('storeBtn').focus({ preventScroll: true }); /* фокус обратно на кнопку, которой открыли магазин; окна ниже (развилка, миллион, конец жизни) заберут его сами */
     if (S.status !== 'playing') { endLife(); return; }
     if (maybeMillion()) return;
     const gone = away;
