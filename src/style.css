@@ -263,6 +263,8 @@ img, svg { display: block; }
    Высота под две строки занята всегда, текст прижат к низу: при переносе подпись не растёт вверх и ничего не сдвигает.
    safe: если текст не влезет и в две строки (крупный шрифт), видно начало, а не конец */
 .goal { font-size: 12.5px; line-height: 1.15; height: 2.3em; color: var(--muted); min-width: 0; text-align: right; display: flex; flex-direction: column; justify-content: safe flex-end; overflow: hidden; }
+/* «Удачный год»: «доходы ×1,5» выделяются рядом с деньгами */
+.goal.boost { color: var(--green-d); font-weight: 800; }
 .lane-val { display: none; }
 /* колонка подписей в em: при крупном системном шрифте «Деньги» не налезают на полосу */
 .lane { display: grid; grid-template-columns: 4.2em 1fr; align-items: center; gap: 8px; font-size: 12.5px; }
