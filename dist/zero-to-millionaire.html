@@ -852,6 +852,12 @@ img, svg { display: block; }
   .shop li.two p { height: calc((2.6em - 16.2px) * var(--tz, 1)); }
   .tabs button { font-size: 13px; padding: 8px 4px; gap: 4px; }
 }
+/* 320–359px: «Zero to Millionaire» в одну строку (около 113px) оставлял должности около 84px, и уже стартовая
+   «Раздаёшь листовки» (113px) резалась в «Раздаёшь ли…». Название в две строки по 9px (как .titlebar.tight) занимает
+   около 60px, две строки по 1,05 (18,9px) ниже ярлыка возраста (19,5px): высота шапки та же */
+@media (max-width: 359px) {
+  .titlebar h1 { width: min-content; white-space: normal; font-size: 9px; line-height: 1.05; }
+}
 @media (max-width: 345px) {
   .focus button[data-focus] img { display: none; }
   .slot.four .reel { width: 36px; }
