@@ -850,7 +850,9 @@
     reel: () => 'Поставил четвёртый барабан',
     biz: () => `Своё дело: ${C.BIZ[S.biz - 1].name}, доход ${money(C.bizIncome(S))} в месяц`,
   };
-  const UP_FLOAT = { mult: 'Множитель!', star: 'Звезда быстрее', insure: 'Счета мягче', coach: 'Опыт ×2', mint: 'Монеты щедрее', sick: 'Больничный' };
+  const UP_FLOAT = { mult: 'Множитель!', star: 'Звезда быстрее', insure: 'Счета мягче', coach: 'Опыт ×2', mint: 'Монеты щедрее', sick: 'Больничный',
+    /* покупки раздела «Связи» идут тем же путём up:…, без своих слов пузырь над героем всплывал пустым */
+    club: `Связи +${C.CLUB_NET}`, ref: 'Повышение ближе' };
   const FLOAT = { job: () => 'Повышение!', home: () => 'Новоселье!', asset: () => `+${money(C.assetIncome(S, S.assets - 1))} в мес.`, gym: () => 'здоровье +20', reel: () => 'Четыре барабана!', biz: () => `${money(C.bizIncome(S))} в мес.` };
   function useBoost(li) {
     if (!C.boostReady(S) || modalOpen || forkOpen || chargeOpen || traitOpen || scOpen) return;
@@ -896,7 +898,7 @@
     if (kind.slice(0, 3) === 'up:') {
       const id = kind.slice(3), max = C.UPGRADES[id].costs.length;
       pushLog(`Улучшение: ${C.UPGRADES[id].name}` + (max > 1 ? `, уровень ${S.up[id]}` : ''), S.money - before, 'plain');
-      floatLabel(UP_FLOAT[id], 'plain');
+      if (UP_FLOAT[id]) floatLabel(UP_FLOAT[id], 'plain');
       if (id === 'mult') { charAct('jump'); confetti(20, false); }
     } else if (kind.slice(0, 6) === 'spend:') {
       const x = C.SPENDS.find((y) => y.id === kind.slice(6));
