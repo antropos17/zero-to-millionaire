@@ -966,6 +966,8 @@ img, svg { display: block; }
   .slot.has-mult.four .strip img { width: 78px; padding: 24px 6px; }
   .focus .charge { padding: 6px 10px; gap: 5px; font-size: 13.5px; min-width: 84px; background: linear-gradient(90deg, #F2C94C var(--c, 0%), var(--paper-2) var(--c, 0%)); }
   .focus .charge { justify-content: flex-start; }
+  /* звезда здесь в своём ряду над «Связями» (зазор 6px): зона нажатия вниз только до зазора, иначе она накрывала верх «Связей» */
+  .focus .charge::before { bottom: -3px; }
   .focus .charge span { display: inline-block; min-width: 40px; text-align: right; color: var(--navy); }
   .focus .charge.ready { background: var(--green); }
   .msg { font-size: 16px; height: 40px; }
