@@ -149,7 +149,7 @@ img, svg { display: block; }
   overflow: hidden;
   box-shadow: 0 4px 0 var(--navy);
 }
-.scene-wrap { position: relative; height: clamp(96px, 19vh, 190px); background: #7FB8F5; overflow: hidden; }
+.scene-wrap { position: relative; height: clamp(96px, 19vh, 190px); background: #7FB8F5; overflow: hidden; isolation: isolate; }
 #scene { width: 100%; height: 100%; }
 .titlebar { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 6px 12px; background: var(--navy); color: #fff; }
 .titlebar h1 { font-family: var(--display); font-weight: 700; font-size: 13px; line-height: 1.1; color: var(--yellow); white-space: nowrap; }
@@ -164,6 +164,7 @@ img, svg { display: block; }
   gap: 8px;
   padding: 8px;
   pointer-events: none;
+  z-index: 1; /* над итогом пятилетки: он не перехватывает тапы по краю кнопок */
 }
 .scene-top > * { pointer-events: auto; }
 .tags { display: flex; align-items: center; justify-content: flex-end; gap: 7px; min-width: 0; flex: 1; }
@@ -213,7 +214,7 @@ img, svg { display: block; }
 .tag-job.pop { animation: tagpop 0.5s cubic-bezier(0.3, 1.5, 0.5, 1); }
 .tag.pop { animation: tagpop 0.5s cubic-bezier(0.3, 1.5, 0.5, 1); }
 @keyframes tagpop { 40% { transform: scale(1.22) rotate(-3deg); } }
-.fx { position: absolute; inset: 0; pointer-events: none; }
+.fx { position: absolute; inset: 0; pointer-events: none; z-index: 2; }
 /* Итог пятилетки: поверх неба, под кнопками сцены; вёрстку не двигает */
 .recap {
   position: absolute;
