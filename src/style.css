@@ -745,6 +745,14 @@ img, svg { display: block; }
 .boot-bar { height: 16px; border: 2px solid var(--navy); border-radius: 999px; background: rgba(255, 255, 255, 0.2); overflow: hidden; }
 .boot-fill { height: 100%; width: 0; background: var(--yellow); transition: width 0.15s linear; }
 
+/* Телефон боком: сцена 400×180 видна во всю ширину. Колонка уже, чем 20:9, и срез по краям (xMidYMax slice) прятал героя
+   и семью справа (x 329–390) и край дома слева; теперь высота сцены идёт от ширины, а остаток высоты уходит в шапку денег.
+   Специфичность выше, чем у блока «Телефон боком» ниже по файлу */
+@media (orientation: landscape) and (max-height: 480px) and (min-width: 560px) and (max-width: 919px) {
+  .stage .scene-wrap { flex: 0 1 auto; aspect-ratio: 20 / 9; }
+  .stage .hud { flex: 1 0 auto; align-content: space-evenly; }
+}
+
 /* Летящие монеты и конфетти */
 .fly { position: fixed; inset: 0; z-index: 60; pointer-events: none; overflow: hidden; }
 /* рисованные эффекты (toon.js): один canvas поверх всего, нажатий не ловит */
