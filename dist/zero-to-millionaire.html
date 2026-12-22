@@ -6189,6 +6189,8 @@ const Toon = (() => {
   function fitSkill() { const e = $('stSkill'); e.classList.remove('fit'); e.classList.toggle('fit', over(e)); }
   if (window.ResizeObserver) {
     const ro = new ResizeObserver(() => fitLabels());
+    /* на широком экране левый столбец постоянной ширины, а правая панель тянется с окном: вкладки и названия покупок подгоняем и по ней */
+    ro.observe(document.querySelector('.tabs'));
     ro.observe(document.querySelector('.chips'));
     ro.observe(document.querySelector('.focus'));
   }
