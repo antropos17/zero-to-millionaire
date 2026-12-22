@@ -911,6 +911,12 @@ img, svg { display: block; }
   .fork-opts .opt { align-content: start; }
   .fork-head img { width: 40px; height: 40px; }
   .modal.fork h2 { font-size: 19px; }
+  /* окно сообщения боком: шире и без ряда картинок, иначе на высоте 300–340px тексту остаётся полоска в одну строку */
+  #modalBox { width: min(640px, 100%); gap: 8px; padding: 12px 18px; }
+  #modalBox #modalArt { display: none; }
+  #modalBox, #modalBox.no-art { grid-template-rows: auto minmax(0, 1fr) auto auto; }
+  #modalBox.no-alt, #modalBox.no-art.no-alt { grid-template-rows: auto minmax(0, 1fr) auto; }
+  #modalBox .btn-spin, #modalBox .btn-alt { min-height: 44px; }
 }
 
 /* ---------- Широкий экран: автомат слева, вкладки справа ---------- */
