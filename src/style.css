@@ -145,8 +145,9 @@ img, svg { display: block; }
 .recap {
   position: absolute;
   top: 46px;
-  left: 50%;
-  transform: translateX(-50%);
+  left: 0;
+  right: 0;
+  margin: 0 auto;
   width: max-content;
   max-width: calc(100% - 24px);
   padding: 6px 12px;
@@ -162,7 +163,7 @@ img, svg { display: block; }
 }
 .recap b { display: block; color: var(--yellow); font-weight: 900; }
 .recap span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; font-weight: 700; }
-@keyframes recapin { from { opacity: 0; transform: translate(-50%, -6px); } }
+@keyframes recapin { from { opacity: 0; transform: translateY(-6px); } }
 .float {
   position: absolute;
   transform: translate(-50%, -100%);
