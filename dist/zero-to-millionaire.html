@@ -600,7 +600,7 @@ img, svg { display: block; }
 .under .link-btn::before { inset: auto 0 -9px; height: 27px; }
 .under .link-btn[hidden] { display: none; }
 .btn-buy { padding: 6px 6px 7px; display: grid; gap: 1px; font-size: 13.5px; position: relative; overflow: hidden; }
-.btn-buy b { font-weight: 900; position: relative; }
+.btn-buy b { font-weight: 900; position: relative; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } /* длинный глагол при крупном шрифте: многоточие вместо обрубленной буквы */
 .btn-buy span { font-weight: 800; font-size: 12.5px; position: relative; font-variant-numeric: tabular-nums; }
 .btn-buy span:empty { display: none; }
 .btn-buy:disabled { background: linear-gradient(90deg, #F3DFA0 var(--p, 0%), var(--paper-2) var(--p, 0%)); color: var(--muted); border-color: #9A9DB8; box-shadow: 0 4px 0 #9A9DB8; }
@@ -847,6 +847,8 @@ img, svg { display: block; }
   .focus button { font-size: 11.5px; padding: 5px 3px; gap: 2px; }
   .focus button img { width: 15px; height: 15px; }
   .shop-act { width: 96px; }
+  /* под глагол 85px вместо 79px: «Повыситься» (83px при обычном шрифте) целиком и по центру */
+  .shop-act .btn-buy { padding-left: 3px; padding-right: 3px; }
   .shop li { gap: 8px; padding: 6px 7px; }
   .shop h3 { font-size: 13.5px; }
   .shop li.two p { height: calc((2.6em - 16.2px) * var(--tz, 1)); }
