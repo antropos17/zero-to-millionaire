@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#2B45D4">
 <title>Zero to Millionaire</title>
+<script>/* тема из сохранения до первой отрисовки, без синего кадра; applyTheme в ui.js потом проверит покупку */ try { var z2mM = JSON.parse(localStorage.getItem('zero-to-millionaire-v2')).M, z2mT = z2mM.look ? z2mM.look.theme : z2mM.theme; if (/^[a-z]+$/.test(z2mT) && z2mT !== 'base') document.documentElement.setAttribute('data-theme', z2mT); } catch (e) { /* нет сохранения */ }</script>
 <style>
 @font-face {
   font-family: 'Unbounded';
