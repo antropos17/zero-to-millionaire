@@ -1397,6 +1397,11 @@
     $('modalAlt').textContent = o.alt || '';
     $('overlay').hidden = false;
     openedAt = Date.now();
+    /* окно сменилось прямо из другого (пенсия после «Первый миллион!», конец жизни поверх справки): браузер не видел hidden,
+       поэтому всплытие окна запускаем заново, а текст показываем с начала */
+    const box = $('modalBox');
+    $('modalBody').scrollTop = 0;
+    box.style.animation = 'none'; void box.offsetWidth; box.style.animation = '';
     $('modalBox').focus();
   }
   function hideModal() { $('overlay').hidden = true; modalOpen = false; modalAction = null; modalAlt = null; }
