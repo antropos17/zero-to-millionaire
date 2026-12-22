@@ -987,6 +987,7 @@
     r.b.style.setProperty('--p', Math.round(Math.max(0, Math.min(1, o.progress || 0)) * 100) + '%');
     r.li.classList.toggle('can', !!o.enabled);
     if (r.max) {
+      if (!o.link && r.max === document.activeElement) r.b.focus({ preventScroll: true }); /* ссылка «убрать» исчезает под фокусом: фокус на кнопку карты той же строки */
       r.max.hidden = !o.link;
       r.max.disabled = !o.linkOn;
       if (o.link && r.max.textContent !== o.link) r.max.textContent = o.link;
