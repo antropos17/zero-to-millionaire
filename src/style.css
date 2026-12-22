@@ -273,7 +273,7 @@ img, svg { display: block; }
 .fill-money { background: var(--green); }
 .fill-life { background: var(--red); }
 .ticks i { position: absolute; top: 2px; bottom: 2px; width: 2px; background: rgba(27, 31, 75, 0.35); }
-.forecast { font-size: 13px; line-height: 1.25; height: 1.25em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.forecast { font-size: 13px; line-height: 1.25; height: 1.25em; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .forecast b { font-weight: 800; }
 .forecast.late b { color: var(--red-d); }
 .forecast.ok b { color: var(--green-d); }
