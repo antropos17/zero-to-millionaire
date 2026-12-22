@@ -5645,7 +5645,8 @@ const Toon = (() => {
     shownMoney = S.money;
     render();
     save();
-    if (S.traitOptions) openTrait(); else schedule(600);
+    /* черта открывается в том же нажатии, что закрыло выбор старта: затемнение уже стояло, поэтому его fade не проигрываем, иначе фон на миг светлеет. Всплытие самого окна остаётся */
+    if (S.traitOptions) { openTrait(); $('traitLay').getAnimations().forEach((a) => a.finish()); } else schedule(600);
   }
   $('scOpts').addEventListener('click', (e) => { const b = e.target.closest('[data-sc]'); if (b) chooseSc(b.dataset.sc); });
 
