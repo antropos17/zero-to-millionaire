@@ -913,6 +913,11 @@ img, svg { display: block; }
   .modal.fork h2 { font-size: 19px; }
 }
 
+/* итог пятилетки боком: правило низкого экрана ставит его в узкую полосу между кнопками, а сцена тут высокая, так что он стоит по центру под кнопками */
+@media (orientation: landscape) and (max-height: 480px) and (min-width: 560px) and (max-width: 919px) {
+  .recap { top: 46px; left: 50%; right: auto; transform: translateX(-50%); width: max-content; max-width: calc(100% - 24px); }
+}
+
 /* ---------- Широкий экран: автомат слева, вкладки справа ---------- */
 @media (min-width: 920px) {
   body { overflow: auto; height: auto; min-height: 100%; }
