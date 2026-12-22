@@ -485,6 +485,8 @@ img, svg { display: block; }
 .mult.on.m5 { background: var(--yellow); border-color: var(--yellow); }
 .mult.on.m10 { background: var(--red); border-color: var(--red); color: #fff; }
 .mult.hit b { animation: sympop 0.45s cubic-bezier(0.3, 1.5, 0.5, 1); }
+/* ×8: спины каждые 225 мс, подскок 0,45 с обрывался бы на пике: на ×8 символы не подпрыгивают, как и барабаны не крутятся */
+.slot.fast .reel img, .slot.fast .mult.hit b { animation: none; }
 .slot.has-mult .reel { width: 50px; }
 .slot.has-mult .strip img { width: 50px; padding: 11px 5px; }
 .slot.has-mult.four .reel { width: 40px; }
@@ -5424,6 +5426,7 @@ const Toon = (() => {
     $('autoBtn').setAttribute('aria-pressed', String(M.auto));
     $('speedBtn').textContent = `×${M.speed}`;
     $('speedBtn').setAttribute('aria-label', `Скорость ×${M.speed}`);
+    document.querySelector('.slot').classList.toggle('fast', fast());
     $('soundBtn').setAttribute('aria-pressed', String(M.sound));
     $('soundBtn').setAttribute('aria-label', M.sound ? 'Звук включён' : 'Звук выключен');
     document.querySelectorAll('.focus button[data-focus]').forEach((b) => {
