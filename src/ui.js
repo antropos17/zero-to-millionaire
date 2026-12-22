@@ -1725,6 +1725,7 @@
       btn.textContent = ask;
       setTimeout(() => { if (armed && Date.now() >= armed) { armed = 0; btn.textContent = idle; } }, 4100);
     });
+    return () => { armed = 0; btn.textContent = idle; };
   }
 
   /* ---------- Окно «Автопокупки»: правила владельца, хранятся в метаданных между жизнями ---------- */
@@ -1841,6 +1842,7 @@
   function enterGame() {
     if (modalOpen) return;
     const entered0 = entered;
+    disarmNew();
     menuOpen = false; entered = true;
     $('menuLay').hidden = true;
     pulse(document.querySelector('.app'), 'enter');
@@ -1859,7 +1861,7 @@
   $('menuCoins').innerHTML = `<img src="${ICON.coin}" alt="">`.repeat(3);
   $('menuBtn').addEventListener('click', openMenu);
   $('menuPlay').addEventListener('click', enterGame);
-  twoStep($('menuNew'), 'Новая игра', 'Стереть всё и начать заново? Нажми ещё раз', () => { if (modalOpen) return; resetAll(); enterGame(); });
+  const disarmNew = twoStep($('menuNew'), 'Новая игра', 'Стереть всё и начать заново? Нажми ещё раз', () => { if (modalOpen) return; resetAll(); enterGame(); });
   $('menuHelp').addEventListener('click', () => { if (!modalOpen) showHelp(); });
   $('menuSound').addEventListener('click', () => { $('soundBtn').click(); renderMenu(); });
   $('menuAuto').addEventListener('click', () => { $('autoBtn').click(); renderMenu(); });
