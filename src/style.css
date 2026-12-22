@@ -521,7 +521,7 @@ img, svg { display: block; }
 .under { height: 15px; line-height: 15px; overflow: hidden; white-space: nowrap; }
 .under small { display: block; font-size: 11px; font-weight: 700; color: var(--muted); line-height: 15px; overflow: hidden; text-overflow: ellipsis; }
 .under small:empty { display: none; }
-.under .link-btn { display: block; width: 100%; padding: 0; line-height: 15px; font-size: 12px; position: static; }
+.under .link-btn { display: block; width: 100%; padding: 0; line-height: 15px; font-size: 12px; position: static; overflow: hidden; text-overflow: ellipsis; }
 /* «убрать за $X»: зона нажатия от кнопки карты до низа строки (поле строки 7px), во всю ширину колонки.
    Зона считается от .shop-act, поэтому не обрезается строкой .under */
 .under .link-btn::before { inset: auto 0 -9px; height: 27px; }
