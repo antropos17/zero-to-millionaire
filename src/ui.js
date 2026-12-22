@@ -1386,6 +1386,8 @@
   function openModal(o) {
     hideRecap();
     modalOpen = true;
+    /* меню и «Авто» лежат выше слоя эффектов (z 62): окно, открытое из них (например «Как играть»), поднимается над ними, иначе оно невидимо и запирает меню */
+    $('overlay').classList.toggle('over-menu', menuOpen || autoOpen);
     clearTimeout(timer);
     $('modalArt').innerHTML = (o.art || []).map((k) => `<img src="${ICON[k]}" alt="">`).join('');
     $('modalTitle').textContent = o.title;
