@@ -288,9 +288,11 @@
     const d = document.createElement('div');
     d.className = 'float ' + (tone || '') + (at ? ' keep' : '');
     d.textContent = text;
-    d.style.left = (at ? wrap.width * at.x : Math.max(60, Math.min(wrap.width - 60, c.left + c.width / 2 - wrap.left))) + 'px';
     d.style.top = (at ? wrap.height * at.y : Math.max(44, c.top - wrap.top + 6)) + 'px';
     $('fx').appendChild(d);
+    /* надпись стоит по центру точки, а сцена обрезает лишнее: длинная («Хижина: уровень 12») у края экрана в 360 px уходила за край, поэтому держим её целиком внутри */
+    const half = d.offsetWidth / 2 + 4, want = at ? wrap.width * at.x : c.left + c.width / 2 - wrap.left;
+    d.style.left = (half * 2 >= wrap.width ? wrap.width / 2 : Math.max(half, Math.min(wrap.width - half, want))) + 'px';
     setTimeout(() => d.remove(), reduceMotion ? 1100 : 1350);
   }
   function coinFly(n) {
