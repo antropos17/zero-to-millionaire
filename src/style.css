@@ -292,6 +292,7 @@ img, svg { display: block; }
 .chips dd.fit .sk { display: block; }
 .sk .hp-fill { background: var(--blue); }
 .hp { display: block; height: 4px; border-radius: 2px; background: #D9D5C7; margin-top: 2px; overflow: hidden; }
+html[data-theme] .hp { background: color-mix(in srgb, var(--muted) 25%, var(--paper-2)); } /* в темах дорожка полоски в тон чипа, а не прежняя бежевая */
 .hp-fill { display: block; height: 100%; border-radius: 2px; background: var(--green); transition: width 0.4s; }
 .hp-fill.mid { background: var(--yellow-d); }
 .hp-fill.low { background: var(--red); }
