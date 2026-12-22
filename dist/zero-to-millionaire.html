@@ -5398,7 +5398,7 @@ const Toon = (() => {
     $('ageText').textContent = years(C.age(s));
     const jobName = C.JOBS[s.job].name;
     if ($('jobText').textContent !== jobName) { $('jobText').textContent = jobName; fitJob(); }
-    $('goalText').textContent = s.boost > 0 ? `доходы ×${boostK()}` : s.wonAt != null ? 'миллион есть, играешь до 65' : s.life > 1 ? `жизнь ${s.life}` : 'цель $1 000 000';
+    $('goalText').textContent = s.boost > 0 ? `доходы ×${boostK()}` : s.wonAt != null ? 'миллион есть, играешь до 65' : s.life > 1 ? `жизнь ${s.life}` : 'цель $1\u00a0000\u00a0000';
     $('goalText').classList.toggle('boost', s.boost > 0);
 
     const hf = C.healthFactor(s);
@@ -5509,7 +5509,7 @@ const Toon = (() => {
       art: [],
       title: 'Как играть',
       body: '<ul class="how">'
-        + row('hourglass', 'Цель: накопить $1 000 000 до 65 лет. Каждый спин это месяц жизни, приходит зарплата.')
+        + row('hourglass', 'Цель: накопить $1\u00a0000\u00a0000 до 65 лет. Каждый спин это месяц жизни, приходит зарплата.')
         + row('work', 'Два или три одинаковых символа дают событие: премию, навык, здоровье, связи или счета.')
         + row('study', 'Фокус над барабанами удваивает карты нужного символа. Менять его можно когда угодно.')
         + row('coin', 'На барабанах крутится твоя колода. Карты можно докупать и убирать на вкладке «Колода», а инвестиции кладут в неё Монеты.')
