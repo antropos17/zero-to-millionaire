@@ -473,6 +473,7 @@ img, svg { display: block; }
    а при 0,35 с ease ехали по 3–9px за кадр, и test:sweep ловил это как сдвиги вёрстки */
 .reel { transition: width 1.6s linear, margin 1.6s linear, opacity 1.6s linear; }
 .strip img { transition: width 1.6s linear, padding 1.6s linear; }
+.slot.snap .reel, .slot.snap .strip img, .slot.snap .mult { transition: none; }
 .slot:not(.four) .reel.reel-4 { width: 0; margin-left: -6px; opacity: 0; }
 .slot:not(.has-mult) .mult { width: 0; margin-left: -6px; opacity: 0; border-width: 0; }
 /* Множитель: отдельная клетка справа от барабанов. Видна только после покупки. */
@@ -5441,10 +5442,15 @@ const Toon = (() => {
     /* в конце жизни входа в магазин нет: кнопка прячется без сдвига соседей */
     $('storeBtn').style.visibility = s.status === 'playing' ? '' : 'hidden';
     $('storeBtn').disabled = s.status !== 'playing';
+    /* сброс жизни или загрузка: барабаны встают сразу, без 1,6-секундного схлопывания или раскрытия; плавно только после покупки */
+    const slotEl = document.querySelector('.slot');
+    const snap = prev === 'first' || (slotEl.classList.contains('four') && !s.reels4) || (slotEl.classList.contains('has-mult') && !(s.up.mult > 0));
+    if (snap) slotEl.classList.add('snap');
     document.querySelector('.slot').classList.toggle('four', s.reels4);
     document.querySelector('.slot').classList.toggle('has-mult', s.up.mult > 0);
 
     renderAutoBar();
+    if (snap) { void slotEl.offsetWidth; slotEl.classList.remove('snap'); }
     /* спин мог закончиться уже под открытым меню: сводка в нём не должна отставать */
     if (menuOpen) renderMenu();
     renderForecast();
