@@ -971,7 +971,8 @@
   netNote.p.textContent = `Каждая: +${nf.format(C.NET_PCT)}% к доходу до ${C.NET_CAP} связей и +1% к удаче в развилках до ${C.LUCK_CAP}%.`;
   document.querySelectorAll('#deck li').forEach((li) => { deckRows[li.dataset.kind] = Object.assign(rowOf(li), { img: li.querySelector('img') }); });
   $('chargeBtn').querySelector('img').src = ICON.star;
-  $('ticks').innerHTML = C.MILESTONES.filter((v) => v >= 100000).map((v) => `<i style="left:${v / C.GOAL * 100}%"></i>`).join('');
+  /* риска 2px стоит серединой на своей сумме, а не левым краем: иначе она на пиксель правее края заливки на той же сумме */
+  $('ticks').innerHTML = C.MILESTONES.filter((v) => v >= 100000).map((v) => `<i style="left:calc(${v / C.GOAL * 100}% - 1px)"></i>`).join('');
 
   /* o: title, desc, verb, price, enabled, progress 0..1, hint, done, link (текст ссылки под кнопкой), linkOn */
   function setRow(r, o) {
