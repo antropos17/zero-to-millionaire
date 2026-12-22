@@ -2052,7 +2052,7 @@ const Core = (() => {
   }
 
   /* ---------- Развилки: их открывает пара Шансов ---------- */
-  const pct = (p) => Math.round(p * 100) + '%';
+  const pct = (p) => Math.round(Math.max(0, Math.min(1, p)) * 100) + '%'; /* золотой шанс с удачей бывает выше 100%: подпись не пишет «105%» и «−5%» */
   const usd = (n) => '$' + String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
   const hp = (st, n) => { st.health = Math.max(0, Math.min(100, st.health + n)); };
   const NOTHING = 'Ничего не изменится';
