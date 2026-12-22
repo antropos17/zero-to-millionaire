@@ -797,7 +797,7 @@ img, svg { display: block; }
 .screen[hidden] { display: none; }
 .screen { animation: fade 0.25s; }
 .app.enter { animation: tabin 0.3s ease-out; }
-#boot { z-index: 70; }
+#boot { z-index: 70; animation: none; } /* заставка стоит с первого кадра: при проявлении с нуля сквозь неё видна ещё не заполненная игра */
 .menu-box { width: min(380px, 100%); display: grid; gap: 10px; text-align: center; color: #fff; }
 .menu-box:focus, .menu-box:focus-visible { outline: none; box-shadow: none; }
 .menu-logo { font-family: var(--display); font-weight: 700; font-size: clamp(30px, 9.5vw, 42px); line-height: 1.02; color: var(--yellow); text-shadow: 0 4px 0 var(--navy); margin-bottom: 4px; }
