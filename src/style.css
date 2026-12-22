@@ -797,7 +797,8 @@ img, svg { display: block; }
   /* сцена на 11px ниже, чтобы выросшие «Крутить», «Авто» и «×1» не отняли место у вкладок */
   .scene-wrap { height: 89px; }
   .recap { top: 4px; left: 46px; right: 140px; transform: none; width: auto; max-width: none; padding: 3px 8px; font-size: 11px; animation: none; }
-  .recap span { -webkit-line-clamp: 2; }
+  /* на низком и узком телефоне плашка не выше трёх строк, иначе она на 4,5 с закрывает дом и семью. Заголовок с суммой переносится целиком (в одну строку многоточие съедало «заработано $…»), а подробности ужимаются до одной строки */
+  .recap span { -webkit-line-clamp: 1; }
   .titlebar { padding: 4px 12px; }
   .hud { padding: 6px 12px 8px; gap: 4px; }
   .money-line { --money-max: 23px; height: 25px; }
