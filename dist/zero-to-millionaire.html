@@ -4923,7 +4923,7 @@ const Toon = (() => {
     if (!chargeOpen || Date.now() - openedAt < GUARD) return;
     chargeOpen = false;
     $('chargeLay').hidden = true;
-    if (sym) { sfx.fork(); startSpin(sym); } else schedule();
+    if (sym) { sfx.fork(); startSpin(sym); } else { schedule(); $('chargeBtn').focus({ preventScroll: true }); }
   }
   function askCharge() {
     if (!C.canCharge(S) || modalOpen || forkOpen || chargeOpen || traitOpen || scOpen) return;
