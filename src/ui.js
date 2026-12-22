@@ -1339,6 +1339,7 @@
     $('soundBtn').setAttribute('aria-label', M.sound ? 'Звук включён' : 'Звук выключен');
     document.querySelectorAll('.focus button[data-focus]').forEach((b) => {
       b.setAttribute('aria-checked', String(b.dataset.focus === s.focus));
+      b.disabled = s.status !== 'playing';
       const im = b.querySelector('img'), src = icon(b.dataset.focus);
       if (im.getAttribute('src') !== src) im.src = src;
     });

@@ -403,6 +403,9 @@ img, svg { display: block; }
 }
 .focus button img { width: 16px; height: 16px; flex: none; }
 .focus button { position: relative; }
+.focus button[data-focus]:disabled { cursor: default; }
+.focus button[data-focus]:disabled:not([aria-checked="true"]) { background: var(--paper-2); color: var(--muted); }
+.focus button[data-focus]:disabled:not([aria-checked="true"]) img { filter: grayscale(1) opacity(0.6); }
 /* зона нажатия 48px по высоте: заходит в поля слота сверху и на строку сообщения снизу (она не нажимается) */
 /* вбок зоны не выступают: выступ справа считался бы переполнением строки */
 .focus button::before { content: ''; position: absolute; inset: -11px 0; }
@@ -5428,6 +5431,7 @@ const Toon = (() => {
     $('soundBtn').setAttribute('aria-label', M.sound ? 'Звук включён' : 'Звук выключен');
     document.querySelectorAll('.focus button[data-focus]').forEach((b) => {
       b.setAttribute('aria-checked', String(b.dataset.focus === s.focus));
+      b.disabled = s.status !== 'playing';
       const im = b.querySelector('img'), src = icon(b.dataset.focus);
       if (im.getAttribute('src') !== src) im.src = src;
     });
