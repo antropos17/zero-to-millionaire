@@ -262,6 +262,8 @@ const Core = (() => {
   const BIZ_JOB_PCT = 10;
 
   const MILESTONES = [1000, 10000, 50000, 100000, 250000, 500000];
+  /* Первый год взрослой жизни: Счета забирают деньги только до нуля, в минус не уводят (здоровье бьют как обычно) */
+  const GRACE_MONTHS = 12;
   const PAY = { workPair: 1, workTriple: 5, jackpot: 12, billPair: 1, billTriple: 4, coinPair: 6, coinTriple: 24 };
   const SKILL_PCT = 1;
   const NET_PCT = 1.5;
@@ -1552,6 +1554,7 @@ const Core = (() => {
         else { if (!s.fork) { s.fork = pickFork(s, rng); s.forkM = s.month; } part.tone = 'fork'; }
       }
       if (fx.salaries) part.money += Math.round(base * fx.salaries * (fx.salaries > 0 ? k : 1));
+      if (part.money < 0 && s.month < GRACE_MONTHS) { const cut = Math.max(part.money, -Math.max(0, s.money)); if (cut !== part.money) { part.money = cut; part.grace = true; part.text += ' (первый год: не ниже нуля)'; } }
       if (fx.months) part.money += inc * fx.months;
       s.money += part.money;
       if (c && c.sym === 'coin' && !part.money) { part.tone = 'plain'; part.text = 'Монеты сошлись, но вложений пока нет'; }
