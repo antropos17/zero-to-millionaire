@@ -157,7 +157,7 @@ const ok = (name, cond, extra) => { console.log((cond ? 'PASS ' : 'FAIL ') + nam
   const oo = await p.evaluate(() => { const o = Core.odds(window.z2m.state()); return { sum: Core.SYMBOLS.reduce((a, k) => a + o[k].p, 0), study: o.study.p, total: o.total }; });
   ok('карты учёбы в фокусе считаются дважды: 8 из 26', Math.abs(oo.sum - 1) < 1e-9 && oo.total === 26 && Math.abs(oo.study - 8 / 26) < 1e-9, JSON.stringify(oo));
   ok('строка колоды показывает число карт и шанс', (await p.textContent('#deck li[data-kind="study"] h3')) === 'Учёба ×4 · 30,8%', await p.textContent('#deck li[data-kind="study"] h3'));
-  ok('в колоде 22 карты, на полоске 6 символов', (await p.textContent('#deckSize')) === 'В колоде 22 карты' && (await p.locator('#deckBar i').count()) === 6, await p.textContent('#deckSize'));
+  ok('в колоде 22 карты, на полоске 6 символов', (await p.textContent('#deckSize')) === 'В колоде 22 карты' && (await p.locator('#deckBar i:not(.off)').count()) === 6, await p.textContent('#deckSize'));
   await p.click('#tabBtn-log');
   ok('вкладка «Лента» открыта', await p.locator('#tab-log').isVisible() && !(await p.locator('#tab-shop').isVisible()));
 

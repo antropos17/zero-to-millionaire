@@ -1157,8 +1157,17 @@
     const s = S, o = C.odds(s), pay = payer();
     const open = s.status === 'playing' && !s.fork && !s.traitOptions;
     $('deckSize').textContent = `В колоде ${cardsTxt(C.deckSize(s))}`;
-    const bar = C.SYMBOLS.filter((k) => o[k].weight > 0).map((k) => `<i style="flex-grow:${o[k].weight};background:${DECK_COLOR[k]}" title="${NAMES[k]}"></i>`).join('');
-    if ($('deckBar').innerHTML !== bar) $('deckBar').innerHTML = bar;
+    /* полоски создаются один раз и дальше меняют только flex-grow: так переход 0.35s в CSS плавно двигает границы.
+       Пересборка innerHTML давала новые <i> сразу с конечной шириной, и полоса прыгала */
+    const barEl = $('deckBar');
+    if (barEl.children.length !== C.SYMBOLS.length) barEl.innerHTML = C.SYMBOLS.map((k) => `<i style="flex-grow:0;background:${DECK_COLOR[k]}" title="${NAMES[k]}"></i>`).join('');
+    const lastOn = C.SYMBOLS.filter((k) => o[k].weight > 0).pop();
+    C.SYMBOLS.forEach((k, i) => {
+      const seg = barEl.children[i], g = String(Math.max(0, o[k].weight));
+      if (seg.style.flexGrow !== g) seg.style.flexGrow = g;
+      seg.classList.toggle('end', k === lastOn);
+      seg.classList.toggle('off', !(o[k].weight > 0));
+    });
     C.SYMBOLS.forEach((k) => {
       const r = deckRows[k], src = icon(k);
       if (r.img.getAttribute('src') !== src) r.img.src = src;

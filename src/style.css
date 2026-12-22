@@ -571,7 +571,7 @@ img, svg { display: block; }
 .deck-head b { font-weight: 900; font-size: 15px; color: var(--navy); }
 .deckbar { display: flex; height: 14px; margin: 6px 0 2px; border: 2px solid var(--navy); border-radius: 999px; overflow: hidden; background: var(--paper-2); }
 .deckbar i { flex: 0 1 0; min-width: 0; transition: flex-grow 0.35s ease; box-shadow: inset -1.5px 0 0 rgba(27, 31, 75, 0.35); }
-.deckbar i:last-child { box-shadow: none; }
+.deckbar i:last-child, .deckbar i.end { box-shadow: none; }
 #deck li.on h3 { color: var(--blue); }
 .sub { font-family: var(--display); font-weight: 700; font-size: 13px; margin-top: 16px; padding-top: 12px; border-top: 2px solid var(--paper-2); }
 
