@@ -189,6 +189,8 @@ img, svg { display: block; }
 
 /* Анимации внутри сцены */
 #scene .anim { transform-box: fill-box; }
+/* под экраном загрузки и меню (непрозрачный .screen во весь экран) сцену не видно: её бесконечные анимации стоят на паузе и при выходе в игру продолжаются с того же кадра */
+body:has(> .screen:not([hidden])) #scene * { animation-play-state: paused; }
 #scene .sway { transform-origin: 50% 100%; animation: sway 5.5s ease-in-out infinite; }
 @keyframes sway { 0%, 100% { transform: rotate(-1.4deg); } 50% { transform: rotate(1.4deg); } }
 #scene .body { transform-origin: 0 0; animation: breathe 3.2s ease-in-out infinite; }
