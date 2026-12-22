@@ -4033,6 +4033,7 @@ const Toon = (() => {
     triple: { n: 12, len: 34, puffs: 4, say: 'ДЗЫНЬ!', size: 30 },
     quad: { n: 16, len: 48, puffs: 6, say: 'БАХ!', size: 40 },
   };
+  let say = null; /* последняя надпись комбинации: следующая её сменяет, а не печатается поверх */
   function combo(r, kind, at, lite) {
     const p = colors(), cx = r.left + r.width / 2, cy = r.top + r.height / 2;
     if (kind === 'bad') {
@@ -4046,7 +4047,12 @@ const Toon = (() => {
       const a = (i / c.puffs) * Math.PI * 2 + rnd() * 0.9, ca = Math.cos(a), sa = Math.sin(a);
       puff(cx + ca * (r.width / 2 + 6), cy + sa * (r.height / 2 + 6), { size: 10 + rnd() * 3, vx: ca * 26, vy: sa * 18, delay: 0.05 + i * 0.02 });
     }
-    if (c.say && at) word(at.x, at.y, c.say, { size: c.size, delay: 0.04 });
+    if (c.say && at) {
+      /* ×2, ×4, частые нажатия: прошлая надпись ещё стоит в той же точке, она сразу уходит своим сплющиванием */
+      if (say) say.t = Math.max(say.t, say.life * 0.78);
+      word(at.x, at.y, c.say, { size: c.size, delay: 0.04 });
+      say = items[items.length - 1];
+    }
   }
   /* Рубеж денег: линии скорости вокруг суммы и надпись-штамп рядом */
   function stamp(r, text, at) {
