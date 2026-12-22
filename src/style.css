@@ -259,6 +259,8 @@ img, svg { display: block; }
 @keyframes bump { 40% { transform: scale(1.09); } }
 .money.hurt { animation: hurt 0.4s ease-out; }
 @keyframes hurt { 25% { transform: translateX(-4px); color: var(--red); } 55% { transform: translateX(4px); } 80% { transform: translateX(-2px); } }
+/* старый WebView (Chrome до 115) не знает «safe flex-end» и выбрасывает правило .goal ниже: подпись прилипала к верху ячейки */
+@supports not (justify-content: safe flex-end) { .goal { justify-content: flex-end; } }
 /* подпись справа от денег: в одну строку, а длинная («миллион есть, играешь до 65») — в две, в той же высоте.
    Высота под две строки занята всегда, текст прижат к низу: при переносе подпись не растёт вверх и ничего не сдвигает.
    safe: если текст не влезет и в две строки (крупный шрифт), видно начало, а не конец */
