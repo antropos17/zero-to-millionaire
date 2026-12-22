@@ -1314,10 +1314,11 @@
 
     const hf = C.healthFactor(s);
     const sal = $('stSalary');
-    sal.textContent = short(C.salary(s));
+    const salT = short(C.salary(s)), pasT = short(C.passive(s)), pas = $('stPassive');
+    if (sal.textContent !== salT) { sal.textContent = salT; fitNar(sal); }
     sal.classList.toggle('cut', hf < 1);
     sal.title = hf < 1 ? 'Зарплата урезана из-за здоровья' : 'Зарплата в месяц';
-    $('stPassive').textContent = short(C.passive(s));
+    if (pas.textContent !== pasT) { pas.textContent = pasT; fitNar(pas); }
     const nj = C.nextJob(s);
     const need = nj ? C.jobNeed(s) : 0, sk = $('stSkill');
     sk.innerHTML = s.skill + (nj ? `<small>/${need}</small><span class="hp sk"><span class="hp-fill" style="width:${Math.min(100, s.skill / need * 100)}%"></span></span>` : '');
@@ -2073,6 +2074,7 @@
     const tabs = document.querySelector('.tabs');
     steps(tabs, ['tight'], () => over(tabs));
     fitSkill();
+    fitNar($('stSalary')); fitNar($('stPassive'));
     fitJob();
     document.querySelectorAll('#shop li h3').forEach(fitTitle);
   }
@@ -2098,6 +2100,8 @@
   }
   /* значение навыка «120/461» не влезло в чип: число и полоска до повышения (CSS: .chips dd.fit) */
   function fitSkill() { const e = $('stSkill'); e.classList.remove('fit'); e.classList.toggle('fit', over(e)); }
+  /* «$14 тыс» шире чипа Зарплаты или Пассива на 320–350px: шрифт чуть меньше, вместо «$14 т…» (CSS: .chips dd.nar). Меряем, только когда текст сменился */
+  function fitNar(e) { e.classList.remove('nar'); e.classList.toggle('nar', over(e)); }
   if (window.ResizeObserver) {
     const ro = new ResizeObserver(() => fitLabels());
     ro.observe(document.querySelector('.chips'));

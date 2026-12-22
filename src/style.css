@@ -283,6 +283,7 @@ img, svg { display: block; }
 .chips dd { font-weight: 900; font-size: 14px; line-height: 1.15; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .chips dd small { font-weight: 700; font-size: 10.5px; color: var(--muted); }
 .chips dd.cut { color: var(--red-d); }
+.chips dd.nar { font-size: 11px; letter-spacing: -0.3px; }
 /* короткая подпись, если полная не влезла (узкий экран, крупный системный шрифт): класс ставит fitLabels в ui.js */
 .chips dt .s, .chips.short dt .l { display: none; }
 .chips.short dt .s { display: inline; }
