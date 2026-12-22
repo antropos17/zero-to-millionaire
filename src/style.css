@@ -406,6 +406,8 @@ img, svg { display: block; }
 .mult { display: flex; overflow: hidden; transition: width 1.6s linear, margin 1.6s linear, opacity 1.6s linear, border-width 1.6s linear; width: 34px; height: 58px; flex: none; border-radius: 10px; background: #2B2F66; border: 2px solid #5A5FA0; align-items: center; justify-content: center; color: #9AA0D8; }
 /* надпись во всю ширину клетки, по центру: при смене ×2 → ×10 рамка надписи стоит на месте */
 .mult b { width: 100%; text-align: center; font-family: var(--display); font-weight: 700; font-size: 13px; letter-spacing: -0.5px; }
+/* в темах «купюра» и «сумерки» пустая клетка множителя в цвет темы, а не прежняя синяя */
+html[data-theme] .mult:not(.on) { background: color-mix(in srgb, var(--navy) 75%, var(--blue)); border-color: color-mix(in srgb, var(--blue) 75%, var(--paper)); color: color-mix(in srgb, var(--paper) 55%, var(--blue)); }
 .mult.on { background: var(--paper); border-color: var(--paper); color: var(--navy); }
 .mult.on.m2 { background: #BFEFF7; border-color: #BFEFF7; }
 .mult.on.m3 { background: #B9F0D1; border-color: #B9F0D1; }
