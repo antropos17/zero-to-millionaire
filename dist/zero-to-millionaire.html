@@ -5643,7 +5643,12 @@ const Toon = (() => {
     const sc = C.SCENARIOS[id];
     if (sc) { pushLog(sc.intro, null, 'plain'); setMsg(sc.intro, null, 'plain'); }
     shownMoney = S.money;
-    render();
+    /* сценарий сразу ставит возраст и здоровье: полосы и солнце встают на место без проигрыша скачка */
+    const scBars = [$('moneyFill'), $('lifeFill'), $('hpFill')];
+    scBars.forEach((b) => { b.style.transition = 'none'; });
+    render('first');
+    void scBars[0].offsetWidth;
+    scBars.forEach((b) => { b.style.transition = ''; });
     save();
     if (S.traitOptions) openTrait(); else schedule(600);
   }
