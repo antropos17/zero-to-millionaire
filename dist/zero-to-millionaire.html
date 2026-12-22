@@ -4736,7 +4736,7 @@ const Toon = (() => {
     if (!value) return;
     const ride = Art.VEHICLE_NAMES[vehicleTier(S)];
     pushLog(`Рубеж: на счету ${short(value)}. В колоду легла карта Шанса` + (ride ? `, новый транспорт: ${ride.toLowerCase()}` : ''), null, 'star');
-    setTimeout(() => {
+    if (!document.hidden) setTimeout(() => {
       if (toonLevel()) {
         /* штамп справа от суммы, в строке «цель $1 000 000» над полосой денег */
         const r = $('money').getBoundingClientRect(), w = Math.min(r.width, 200);
@@ -4758,7 +4758,7 @@ const Toon = (() => {
     if (res.mult) {
       setMult(res.mult);
       pulse(multCell, 'hit');
-      if (res.mult > 1) setTimeout(() => floatLabel(`Множитель ×${res.mult}`, 'plain', { x: 0.3, y: 0.56 }), reduceMotion ? 0 : 200);
+      if (res.mult > 1 && !document.hidden) setTimeout(() => floatLabel(`Множитель ×${res.mult}`, 'plain', { x: 0.3, y: 0.56 }), reduceMotion ? 0 : 200);
       if (res.mult >= 5) { pushLog(`Множитель ×${res.mult}`, null, 'star'); confetti(30, false); }
     }
     if (res.birthday) pulse($('ageText'), 'pop');
@@ -4790,7 +4790,7 @@ const Toon = (() => {
 
     res.levelUps.forEach((u, i) => {
       pushLog(`${NAMES[u.sym]}: символ вырос до уровня ${u.level}`, null, 'star');
-      setTimeout(() => { floatLabel(`${NAMES[u.sym]}: уровень ${u.level}`, 'plain', { x: 0.3, y: 0.36 + i * 0.2 }); confetti(16, false); if (!lostLife()) sfx.big(); }, reduceMotion ? 0 : 650);
+      if (!document.hidden) setTimeout(() => { floatLabel(`${NAMES[u.sym]}: уровень ${u.level}`, 'plain', { x: 0.3, y: 0.36 + i * 0.2 }); confetti(16, false); if (!lostLife()) sfx.big(); }, reduceMotion ? 0 : 650);
     });
     milestone(res.milestone);
   }
