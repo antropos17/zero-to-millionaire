@@ -1522,6 +1522,7 @@
     shownMoney = S.money;
     setMsg(`Жизнь ${S.life}. Снова 18 лет` + (S.money ? ` и ${money(S.money)} от семьи.` : ' и ноль на счету.'), null, 'plain');
     showTab('shop');
+    $('tab-shop').scrollTop = 0; /* после showTab: вместе с tab-scroll-keep он вернул бы старую прокрутку */
     render();
     save();
     if (!openStart()) schedule(600);
@@ -1714,6 +1715,7 @@
     shownMoney = 0; away = 0;
     setMsg('Новая игра. Тебе 18 лет и ноль на счету.', null, 'plain');
     showTab('shop');
+    $('tab-shop').scrollTop = 0; /* после showTab: вместе с tab-scroll-keep он вернул бы старую прокрутку */
     render(); save(); if (!openStart()) schedule(600);
   }
   /* Кнопка с подтверждением: первое нажатие спрашивает, второе в течение четырёх секунд делает */
