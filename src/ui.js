@@ -1368,10 +1368,12 @@
   }
 
   const TABS = ['shop', 'deck', 'log', 'goals'];
+  const tabTop = {}; /* прокрутка каждой вкладки: скрытая вкладка (display: none) свою теряет */
   function showTab(name) {
+    TABS.forEach((t) => { const b = $('tab-' + t); if (!b.hidden) tabTop[t] = b.scrollTop; });
     M.tab = name;
     TABS.forEach((t) => {
-      $('tab-' + t).hidden = t !== name;
+      $('tab-' + t).hidden = t !== name; if (t === name) $('tab-' + t).scrollTop = tabTop[t] || 0;
       $('tabBtn-' + t).setAttribute('aria-selected', String(t === name));
     });
     if (name === 'shop') document.querySelectorAll('#shop li h3').forEach(fitTitle);
