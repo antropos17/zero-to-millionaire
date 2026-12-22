@@ -1074,6 +1074,8 @@ img, svg { display: block; }
 .pv-ep .chron[data-ep="postcard"] { padding: 6px; border-width: 5px; }
 .pv-ep .chron[data-ep="postcard"]::after { top: 4px; right: 4px; width: 18px; height: 22px; background-size: 14px; }
 .pv-ep .chron[data-ep="postcard"] .epitaph { padding-right: 24px; }
+/* превью стоит внутри окна магазина, и правила .modal .chron[data-ep] (17px и 16px) перебивали его 13px: текст переносился и полосы истории обрезались */
+.pv-ep .chron[data-ep] .epitaph { font-size: 13px; }
 
 /* ---------- Темы из магазина: меняются только цвета, размеры те же ---------- */
 html[data-theme="bill"], .pv-theme[data-theme="bill"] {
