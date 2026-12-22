@@ -2037,8 +2037,8 @@
     const finish = () => {
       if (shown) return;
       shown = true;
-      $('boot').hidden = true;
       showMenu();
+      setTimeout(() => { $('boot').hidden = true; }, 250); /* заставка уходит, когда меню уже проявилось, без мелькания игры */
     };
     const jobs = srcs.map((src) => {
       const im = new Image();
