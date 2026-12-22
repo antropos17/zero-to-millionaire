@@ -1569,6 +1569,18 @@ const Core = (() => {
     return salary(s) + inc + bizIncome(s) + base * (a.good * mean + a.bad) + inc * a.months * mean;
   }
 
+  /* Удвоение дохода за время отсутствия (окно «Пока тебя не было»): ещё раз столько же, сколько слот принёс сам.
+     В лимит рекламных бонусов не идёт (docs/DESIGN.md). Возвращает прибавку, 0 если удваивать нечего. */
+  function awayDouble(s, got) {
+    if (s.status !== 'playing' || !(got > 0) || !isFinite(got)) return 0;
+    const add = Math.round(got);
+    s.money += add; s.earned += add;
+    if (worth(s) > s.peak) s.peak = worth(s);
+    track(s);
+    check(s);
+    return add;
+  }
+
   /* Миллион жизнь не заканчивает: можно выйти на пенсию или играть до 65. Возвращает true в момент первого миллиона. */
   function check(s) {
     if (s.status !== 'playing') return false;
@@ -1808,7 +1820,7 @@ const Core = (() => {
     chargeMax, multTable, multMean, upCost, NET_UP_IDS, CLUB_NET, REF_PCT, REF_CAP, jobNeed, BIZ, BIZ_JOB_PCT, bizIncome,
     migrate, TRACES, traces, reelCount, level, effect, canCharge, chargedReels, deckSize, addCost, removeCost, pickTrait, forkAllowed,
     newState, age, monthsLeft, weights, odds, healthFactor, incomeMult, baseSalary, salary, luck, passive, assetIncome,
-    healthDecay, rollReels, resolve, spin, expected, fork, choose, act, setFocus, check,
+    healthDecay, rollReels, resolve, spin, expected, fork, choose, act, setFocus, check, awayDouble,
     gymCost, homeCost, assetCost, reelCost, bizCost, nextJob, costOf, goalsMet, goalLost, MIN_CARDS, chronicle,
     STORE, STORE_IDS, STORE_SHELVES, THEMES, THEME_BASE, normOwned, normTheme, ownsTheme, noAds,
     LOOK_BASE, LOOK_SLOTS, LOOK_SLOT_IDS, lookValues, ownsLook, normLook,

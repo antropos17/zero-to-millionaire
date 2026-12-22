@@ -1627,9 +1627,7 @@
       alt: ownsNoAds() ? `Удвоить: ещё ${signed(got)}` : `Удвоить за рекламу: ещё ${signed(got)}`,
       altKeeps: true,
       altAction: () => withAd(() => {
-        S.money += got; S.earned += got;
-        if (C.worth(S) > S.peak) S.peak = C.worth(S);
-        C.check(S);
+        if (!C.awayDouble(S, got)) { hideModal(); schedule(300); return; }
         hideModal();
         pushLog('Удвоил доход за время отсутствия', got, 'good');
         floatLabel(signed(got), ''); coinFly(7);
