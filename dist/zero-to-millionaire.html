@@ -998,6 +998,11 @@ img, svg { display: block; }
 @media (min-width: 920px) and (min-height: 860px) {
   .left { position: sticky; top: 22px; }
 }
+/* невысокое окно ноутбука или планшет боком (1366×768, 1024×768, 1180×820): левый столбец (~890px) выше окна, и «Крутить» уходил под край.
+   Сцена ниже на столько, на сколько окно ниже 900px (не меньше 104px, как на низком телефоне), остальное не меняется */
+@media (min-width: 920px) and (min-height: 481px) {
+  .scene-wrap { height: clamp(104px, calc(100vh - 690px), 211px); }
+}
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
