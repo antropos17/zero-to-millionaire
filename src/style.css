@@ -1023,6 +1023,10 @@ html[data-theme="dusk"], .pv-theme[data-theme="dusk"] {
 }
 html[data-theme="dusk"] body { background: radial-gradient(circle at 12% 8%, #8A4BBE 0, rgba(138, 75, 190, 0) 42%), radial-gradient(circle at 92% 88%, var(--blue-deep) 0, rgba(74, 28, 115, 0) 48%), var(--blue); background-attachment: fixed; background-repeat: no-repeat; }
 html[data-theme="dusk"] .screen { background: radial-gradient(circle at 50% 18%, #8A4BBE, var(--blue) 46%, var(--navy)); }
+/* неактивные «Крутить», «Пенсия после миллиона», варианты развилки и метка проваленной цели: серые в тон темы, а не прежние сиреневые */
+html[data-theme] .btn-spin:disabled { color: color-mix(in srgb, var(--muted) 85%, var(--paper)); border-color: color-mix(in srgb, var(--muted) 85%, var(--paper)); box-shadow: 0 4px 0 color-mix(in srgb, var(--muted) 85%, var(--paper)); }
+html[data-theme] .life-btns .btn-small:disabled, html[data-theme] .opt:disabled { border-color: color-mix(in srgb, var(--muted) 60%, var(--paper)); box-shadow: 0 4px 0 color-mix(in srgb, var(--muted) 60%, var(--paper)); }
+html[data-theme] .goals li.dead i { border-color: color-mix(in srgb, var(--muted) 60%, var(--paper)); }
 
 /* ---------- Автопокупки (полка «Удобство»): строка во вкладке «Покупки» и окно правил ---------- */
 .auto-bar { display: flex; align-items: center; gap: 8px; height: 40px; padding: 0 10px 0 6px; margin: 4px 0 2px; background: var(--paper-2); border-radius: 12px; }
